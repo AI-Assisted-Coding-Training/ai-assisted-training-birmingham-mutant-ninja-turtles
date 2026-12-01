@@ -3,341 +3,815 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <meta name="description" content="Planning Poker - A web application for agile team estimation. Collaborate with your team to estimate work items using story points.">
-    <meta name="theme-color" content="#4f46e5">
+    <meta name="description" content="Planning Poker: Ninja Turtle Edition. A real-time agile estimation tool from the Kainos AI Workshop in Birmingham. Vote in private, reveal together and agree on story points.">
+    <meta name="theme-color" content="#070a1f">
     <title>Planning Poker - Agile Estimation Tool</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@600;800&family=Space+Grotesk:wght@400;500;700&display=swap" rel="stylesheet">
     <style>
-        * {
-            margin: 0;
-            padding: 0;
-            box-sizing: border-box;
-        }
+        *, *::before, *::after { margin: 0; padding: 0; box-sizing: border-box; }
 
         :root {
-            --primary-color: #4f46e5;
-            --primary-dark: #4338ca;
-            --primary-light: #6366f1;
-            --secondary-color: #06b6d4;
-            --text-dark: #1f2937;
-            --text-light: #6b7280;
-            --bg-light: #f9fafb;
-            --bg-white: #ffffff;
-            --border-color: #e5e7eb;
-            --success: #10b981;
-            --shadow-sm: 0 1px 2px 0 rgba(0, 0, 0, 0.05);
-            --shadow-md: 0 4px 6px -1px rgba(0, 0, 0, 0.1);
-            --shadow-lg: 0 10px 15px -3px rgba(0, 0, 0, 0.1);
+            --bg: #070a1f;
+            --bg-2: #0d1233;
+            --panel: rgba(255, 255, 255, 0.045);
+            --panel-strong: rgba(255, 255, 255, 0.08);
+            --border: rgba(255, 255, 255, 0.12);
+            --text: #e8ecff;
+            --muted: #9aa3c7;
+            --cyan: #00e5ff;
+            --pink: #ff2e93;
+            --violet: #7b5cff;
+            --green: #7dff5a;
+            --orange: #ff9f1c;
+            --red: #ff3b4f;
+            --blue: #2f7bff;
+            --purple: #a855f7;
+            --grad: linear-gradient(120deg, var(--cyan), var(--violet) 50%, var(--pink));
+            --font-display: 'Orbitron', 'Segoe UI', sans-serif;
+            --font-body: 'Space Grotesk', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+            --radius: 18px;
         }
 
+        html { scroll-behavior: smooth; }
+
         body {
-            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
+            font-family: var(--font-body);
             line-height: 1.6;
-            color: var(--text-dark);
-            background-color: var(--bg-white);
+            color: var(--text);
+            background: radial-gradient(ellipse at top, #141a4a 0%, var(--bg) 55%) fixed, var(--bg);
+            overflow-x: hidden;
+            min-height: 100vh;
         }
+
+        a { color: inherit; }
+
+        ::selection { background: var(--pink); color: #fff; }
+
+        #bg-canvas {
+            position: fixed;
+            inset: 0;
+            z-index: -2;
+            pointer-events: none;
+        }
+
+        .grid-floor {
+            position: fixed;
+            left: -50%;
+            right: -50%;
+            bottom: -10vh;
+            height: 55vh;
+            z-index: -1;
+            pointer-events: none;
+            background-image:
+                linear-gradient(rgba(0, 229, 255, 0.22) 1px, transparent 1px),
+                linear-gradient(90deg, rgba(123, 92, 255, 0.22) 1px, transparent 1px);
+            background-size: 60px 60px;
+            transform: perspective(500px) rotateX(62deg);
+            transform-origin: bottom;
+            mask-image: linear-gradient(to top, rgba(0, 0, 0, 0.9), transparent 85%);
+            -webkit-mask-image: linear-gradient(to top, rgba(0, 0, 0, 0.9), transparent 85%);
+            animation: gridMove 6s linear infinite;
+            opacity: 0.55;
+        }
+
+        @keyframes gridMove { to { background-position: 0 60px, 0 0; } }
+
+        .cursor-glow {
+            position: fixed;
+            width: 420px;
+            height: 420px;
+            border-radius: 50%;
+            pointer-events: none;
+            z-index: -1;
+            background: radial-gradient(circle, rgba(123, 92, 255, 0.18), transparent 65%);
+            transform: translate(-50%, -50%);
+            left: -500px;
+            top: -500px;
+            transition: left 0.15s ease-out, top 0.15s ease-out;
+        }
+
+        .gradient-text {
+            background: var(--grad);
+            -webkit-background-clip: text;
+            background-clip: text;
+            color: transparent;
+            background-size: 200% auto;
+            animation: shimmer 6s linear infinite;
+        }
+
+        @keyframes shimmer { to { background-position: 200% center; } }
 
         /* Navigation */
         nav {
-            background: var(--bg-white);
-            border-bottom: 1px solid var(--border-color);
             position: sticky;
             top: 0;
             z-index: 100;
-            box-shadow: var(--shadow-sm);
+            backdrop-filter: blur(14px);
+            -webkit-backdrop-filter: blur(14px);
+            background: rgba(7, 10, 31, 0.65);
+            border-bottom: 1px solid var(--border);
+        }
+
+        .scroll-progress {
+            position: absolute;
+            left: 0;
+            bottom: -1px;
+            height: 2px;
+            width: 0;
+            background: var(--grad);
+            box-shadow: 0 0 12px var(--cyan);
         }
 
         .nav-container {
             max-width: 1200px;
             margin: 0 auto;
-            padding: 1rem 2rem;
+            padding: 0.85rem 2rem;
             display: flex;
             justify-content: space-between;
             align-items: center;
+            gap: 1rem;
         }
 
         .nav-logo {
-            font-size: 1.5rem;
-            font-weight: 700;
-            color: var(--primary-color);
+            font-family: var(--font-display);
+            font-size: 1.15rem;
+            font-weight: 800;
             text-decoration: none;
             display: flex;
             align-items: center;
-            gap: 0.5rem;
+            gap: 0.6rem;
+            letter-spacing: 0.04em;
+        }
+
+        .nav-logo .turtle { width: 38px; height: 38px; }
+
+        .nav-logo small {
+            display: block;
+            font-family: var(--font-body);
+            font-size: 0.65rem;
+            font-weight: 500;
+            letter-spacing: 0.2em;
+            color: var(--green);
+            text-transform: uppercase;
         }
 
         .nav-links {
             display: flex;
-            gap: 2rem;
+            gap: 1.6rem;
             list-style: none;
+            align-items: center;
         }
 
         .nav-links a {
-            color: var(--text-dark);
             text-decoration: none;
             font-weight: 500;
-            transition: color 0.3s ease;
+            color: var(--muted);
+            position: relative;
+            transition: color 0.25s ease;
         }
 
-        .nav-links a:hover {
-            color: var(--primary-color);
+        .nav-links a:not(.cta)::after {
+            content: '';
+            position: absolute;
+            left: 0;
+            bottom: -4px;
+            height: 2px;
+            width: 100%;
+            background: var(--grad);
+            transform: scaleX(0);
+            transform-origin: left;
+            transition: transform 0.3s ease;
         }
+
+        .nav-links a:hover { color: var(--text); }
+        .nav-links a:hover::after { transform: scaleX(1); }
 
         .nav-links .cta {
-            background: var(--primary-color);
-            color: white;
-            padding: 0.5rem 1.5rem;
-            border-radius: 0.375rem;
-            transition: background 0.3s ease;
+            color: #fff;
+            padding: 0.5rem 1.2rem;
+            border-radius: 999px;
+            background: var(--grad);
+            box-shadow: 0 0 18px rgba(255, 46, 147, 0.35);
         }
 
-        .nav-links .cta:hover {
-            background: var(--primary-dark);
-            color: white;
+        /* Buttons */
+        .btn {
+            --glow: rgba(0, 229, 255, 0.45);
+            position: relative;
+            padding: 0.9rem 1.8rem;
+            border-radius: 999px;
+            font: 600 1rem var(--font-body);
+            cursor: pointer;
+            text-decoration: none;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            gap: 0.5rem;
+            border: 1px solid transparent;
+            transition: transform 0.2s ease, box-shadow 0.25s ease, background 0.25s ease, opacity 0.2s ease;
         }
 
-        /* Hero Section */
-        .hero {
-            background: linear-gradient(135deg, var(--primary-color) 0%, var(--primary-dark) 100%);
-            color: white;
-            padding: 6rem 2rem;
-            text-align: center;
-        }
+        .btn:hover:not(:disabled) { transform: translateY(-2px); box-shadow: 0 10px 30px var(--glow); }
+        .btn:active:not(:disabled) { transform: translateY(0) scale(0.98); }
+        .btn:disabled, .btn[aria-disabled="true"] { opacity: 0.45; cursor: not-allowed; }
+
+        .btn-primary { background: var(--grad); color: #fff; }
+        .btn-secondary { background: var(--panel); color: var(--text); border-color: var(--border); }
+        .btn-secondary:hover { background: var(--panel-strong); }
+        .btn-green { background: var(--green); color: #07210a; --glow: rgba(125, 255, 90, 0.45); }
+
+        :focus-visible { outline: 2px solid var(--cyan); outline-offset: 3px; }
+
+        /* Hero */
+        .hero { padding: 5rem 2rem 4rem; }
 
         .hero-container {
-            max-width: 900px;
+            max-width: 1200px;
             margin: 0 auto;
+            display: grid;
+            grid-template-columns: 1.15fr 1fr;
+            gap: 3rem;
+            align-items: center;
         }
+
+        .badge {
+            display: inline-flex;
+            align-items: center;
+            gap: 0.5rem;
+            padding: 0.35rem 0.9rem;
+            border: 1px solid var(--border);
+            border-radius: 999px;
+            background: var(--panel);
+            font-size: 0.8rem;
+            letter-spacing: 0.08em;
+            text-transform: uppercase;
+            color: var(--muted);
+            margin-bottom: 1.4rem;
+        }
+
+        .badge .dot {
+            width: 8px;
+            height: 8px;
+            border-radius: 50%;
+            background: var(--green);
+            box-shadow: 0 0 10px var(--green);
+            animation: pulse 1.6s ease-in-out infinite;
+        }
+
+        @keyframes pulse { 50% { opacity: 0.3; } }
 
         .hero h1 {
-            font-size: 3.5rem;
-            font-weight: 800;
-            margin-bottom: 1.5rem;
-            line-height: 1.2;
+            font-family: var(--font-display);
+            font-size: clamp(2.2rem, 5vw, 4rem);
+            line-height: 1.1;
+            margin-bottom: 1.2rem;
         }
 
-        .hero p {
-            font-size: 1.25rem;
+        .typer {
+            font-family: var(--font-display);
+            font-size: clamp(1rem, 2vw, 1.35rem);
+            color: var(--green);
+            min-height: 2em;
+            margin-bottom: 1rem;
+        }
+
+        .typer::after {
+            content: '▌';
+            margin-left: 2px;
+            animation: pulse 0.8s steps(1) infinite;
+        }
+
+        .hero p.lead {
+            font-size: 1.15rem;
+            color: var(--muted);
             margin-bottom: 2rem;
-            opacity: 0.95;
-            line-height: 1.8;
+            max-width: 560px;
         }
 
-        .hero-buttons {
+        .hero-buttons { display: flex; gap: 1rem; flex-wrap: wrap; }
+
+        .stats {
             display: flex;
-            gap: 1rem;
-            justify-content: center;
+            gap: 2.5rem;
+            margin-top: 2.5rem;
             flex-wrap: wrap;
         }
 
-        .btn {
-            padding: 0.875rem 2rem;
-            border: none;
-            border-radius: 0.5rem;
-            font-size: 1rem;
-            font-weight: 600;
+        .stat strong {
+            display: block;
+            font-family: var(--font-display);
+            font-size: 1.8rem;
+        }
+
+        .stat span { font-size: 0.85rem; color: var(--muted); }
+
+        .hero-visual {
+            position: relative;
+            height: 440px;
+            perspective: 1000px;
+        }
+
+        .hero-turtle {
+            position: absolute;
+            width: 220px;
+            height: 220px;
+            left: 50%;
+            top: 50%;
+            transform: translate(-50%, -50%);
+            filter: drop-shadow(0 0 40px rgba(125, 255, 90, 0.35));
+            animation: float 5s ease-in-out infinite;
             cursor: pointer;
-            text-decoration: none;
-            display: inline-block;
-            transition: all 0.3s ease;
+            z-index: 2;
+            border: none;
+            background: none;
+        }
+
+        .hero-turtle .turtle { width: 100%; height: 100%; }
+
+        @keyframes float {
+            50% { transform: translate(-50%, calc(-50% - 14px)); }
+        }
+
+        .orbit {
+            position: absolute;
+            inset: 0;
+            margin: auto;
+            width: 380px;
+            height: 380px;
+            border-radius: 50%;
+            border: 1px dashed rgba(0, 229, 255, 0.25);
+            animation: spin 24s linear infinite;
+        }
+
+        .orbit .poker-card {
+            position: absolute;
+            left: 50%;
+            top: 50%;
+            margin: -45px 0 0 -32px;
+        }
+
+        .orbit .poker-card:nth-child(1) { transform: rotate(0deg) translateY(-190px) rotate(0deg); }
+        .orbit .poker-card:nth-child(2) { transform: rotate(72deg) translateY(-190px) rotate(-72deg); }
+        .orbit .poker-card:nth-child(3) { transform: rotate(144deg) translateY(-190px) rotate(-144deg); }
+        .orbit .poker-card:nth-child(4) { transform: rotate(216deg) translateY(-190px) rotate(-216deg); }
+        .orbit .poker-card:nth-child(5) { transform: rotate(288deg) translateY(-190px) rotate(-288deg); }
+
+        @keyframes spin { to { transform: rotate(360deg); } }
+
+        .poker-card {
+            width: 64px;
+            height: 90px;
+            border-radius: 10px;
+            display: grid;
+            place-items: center;
+            font-family: var(--font-display);
+            font-size: 1.4rem;
+            font-weight: 800;
+            background: linear-gradient(160deg, rgba(255, 255, 255, 0.12), rgba(255, 255, 255, 0.02));
+            border: 1px solid rgba(0, 229, 255, 0.5);
+            box-shadow: 0 0 20px rgba(0, 229, 255, 0.25), inset 0 0 20px rgba(123, 92, 255, 0.2);
+            backdrop-filter: blur(4px);
+        }
+
+        .orbit .poker-card span { display: inline-block; animation: spin 24s linear infinite reverse; }
+
+        .speech {
+            position: absolute;
+            top: 6%;
+            right: 4%;
+            padding: 0.6rem 1rem;
+            border-radius: 14px 14px 14px 2px;
+            background: var(--green);
+            color: #07210a;
+            font-weight: 700;
+            font-family: var(--font-display);
+            font-size: 0.85rem;
+            opacity: 0;
+            transform: scale(0.6) translateY(10px);
+            transition: all 0.3s cubic-bezier(0.34, 1.56, 0.64, 1);
+            z-index: 3;
+            pointer-events: none;
+        }
+
+        .speech.show { opacity: 1; transform: scale(1) translateY(0); }
+
+        /* Sections */
+        section { position: relative; }
+
+        .section { padding: 6rem 2rem; }
+
+        .container { max-width: 1200px; margin: 0 auto; }
+
+        .eyebrow {
+            display: block;
             text-align: center;
-        }
-
-        .btn-primary {
-            background: white;
-            color: var(--primary-color);
-        }
-
-        .btn-primary:hover {
-            transform: translateY(-2px);
-            box-shadow: var(--shadow-lg);
-        }
-
-        .btn-secondary {
-            background: transparent;
-            color: white;
-            border: 2px solid white;
-        }
-
-        .btn-secondary:hover {
-            background: rgba(255, 255, 255, 0.1);
-            transform: translateY(-2px);
-        }
-
-        /* Features Section */
-        .features {
-            padding: 6rem 2rem;
-            background: var(--bg-light);
-        }
-
-        .features-container {
-            max-width: 1200px;
-            margin: 0 auto;
+            font-size: 0.8rem;
+            letter-spacing: 0.3em;
+            text-transform: uppercase;
+            color: var(--cyan);
+            margin-bottom: 0.6rem;
         }
 
         .section-title {
-            font-size: 2.25rem;
-            font-weight: 700;
+            font-family: var(--font-display);
+            font-size: clamp(1.7rem, 3.5vw, 2.6rem);
             text-align: center;
-            margin-bottom: 3rem;
-            color: var(--text-dark);
+            margin-bottom: 1rem;
         }
 
+        .section-sub {
+            text-align: center;
+            color: var(--muted);
+            max-width: 640px;
+            margin: 0 auto 3rem;
+        }
+
+        .glass {
+            background: var(--panel);
+            border: 1px solid var(--border);
+            border-radius: var(--radius);
+            backdrop-filter: blur(10px);
+            -webkit-backdrop-filter: blur(10px);
+        }
+
+        /* Reveal on scroll */
+        .reveal { opacity: 0; transform: translateY(30px); transition: opacity 0.7s ease, transform 0.7s ease; }
+        .reveal.in { opacity: 1; transform: none; }
+
+        /* Dojo (interactive demo) */
+        .dojo { padding: 2rem; max-width: 1000px; margin: 0 auto; }
+
+        .dojo-story {
+            display: flex;
+            align-items: center;
+            gap: 0.8rem;
+            padding: 0.8rem 1.2rem;
+            border-radius: 12px;
+            background: rgba(0, 229, 255, 0.07);
+            border: 1px solid rgba(0, 229, 255, 0.3);
+            margin-bottom: 2rem;
+            font-size: 0.95rem;
+        }
+
+        .dojo-story strong { color: var(--cyan); font-family: var(--font-display); font-size: 0.8rem; letter-spacing: 0.1em; }
+
+        .table {
+            display: grid;
+            grid-template-columns: repeat(5, 1fr);
+            gap: 1rem;
+            margin-bottom: 1.5rem;
+        }
+
+        .seat { text-align: center; }
+
+        .seat .turtle { width: 72px; height: 72px; margin: 0 auto; display: block; }
+
+        .seat-you {
+            width: 72px;
+            height: 72px;
+            margin: 0 auto;
+            border-radius: 50%;
+            display: grid;
+            place-items: center;
+            font-size: 2rem;
+            background: var(--panel-strong);
+            border: 2px dashed var(--cyan);
+        }
+
+        .seat-name { font-size: 0.85rem; color: var(--muted); margin: 0.4rem 0 0.6rem; }
+
+        .flip {
+            width: 60px;
+            height: 84px;
+            margin: 0 auto;
+            perspective: 600px;
+        }
+
+        .flip-inner {
+            position: relative;
+            width: 100%;
+            height: 100%;
+            transition: transform 0.7s cubic-bezier(0.34, 1.4, 0.64, 1);
+            transform-style: preserve-3d;
+        }
+
+        .seat.revealed .flip-inner { transform: rotateY(180deg); }
+
+        .flip-face {
+            position: absolute;
+            inset: 0;
+            border-radius: 10px;
+            display: grid;
+            place-items: center;
+            backface-visibility: hidden;
+            -webkit-backface-visibility: hidden;
+            font-family: var(--font-display);
+            font-weight: 800;
+            font-size: 1.3rem;
+        }
+
+        .flip-back {
+            border: 1px dashed var(--border);
+            color: transparent;
+            transition: all 0.3s ease;
+        }
+
+        .seat.thinking .flip-back { border-color: var(--violet); animation: pulse 1s ease-in-out infinite; }
+
+        .seat.voted .flip-back {
+            border: 1px solid var(--violet);
+            color: #fff;
+            background:
+                repeating-linear-gradient(45deg, rgba(123, 92, 255, 0.35) 0 6px, rgba(255, 46, 147, 0.25) 6px 12px);
+            box-shadow: 0 0 14px rgba(123, 92, 255, 0.5);
+        }
+
+        .flip-front {
+            transform: rotateY(180deg);
+            background: linear-gradient(160deg, #ffffff, #d9e3ff);
+            color: var(--bg);
+            box-shadow: 0 0 22px rgba(0, 229, 255, 0.6);
+        }
+
+        .dojo-result {
+            min-height: 3.2rem;
+            text-align: center;
+            font-size: 1.05rem;
+            margin: 1rem 0 1.5rem;
+        }
+
+        .dojo-result strong { font-family: var(--font-display); }
+
+        .hand {
+            display: flex;
+            flex-wrap: wrap;
+            justify-content: center;
+            gap: 0.7rem;
+            margin-bottom: 1.5rem;
+        }
+
+        .hand button {
+            width: 58px;
+            height: 82px;
+            border-radius: 10px;
+            font-family: var(--font-display);
+            font-size: 1.2rem;
+            font-weight: 800;
+            color: var(--text);
+            cursor: pointer;
+            background: linear-gradient(160deg, rgba(255, 255, 255, 0.1), rgba(255, 255, 255, 0.02));
+            border: 1px solid var(--border);
+            transition: transform 0.2s cubic-bezier(0.34, 1.56, 0.64, 1), border-color 0.2s, box-shadow 0.2s;
+        }
+
+        .hand button:hover:not(:disabled) { transform: translateY(-10px) rotate(-3deg); border-color: var(--cyan); box-shadow: 0 10px 24px rgba(0, 229, 255, 0.35); }
+
+        .hand button[aria-pressed="true"] {
+            transform: translateY(-16px);
+            background: var(--grad);
+            border-color: transparent;
+            box-shadow: 0 12px 30px rgba(255, 46, 147, 0.5);
+        }
+
+        .hand button:disabled { cursor: not-allowed; opacity: 0.5; }
+
+        .dojo-controls { display: flex; gap: 1rem; justify-content: center; flex-wrap: wrap; }
+
+        /* Squad */
+        .squad-grid {
+            display: grid;
+            grid-template-columns: repeat(4, 1fr);
+            gap: 1.5rem;
+        }
+
+        .squad-card {
+            height: 330px;
+            perspective: 1000px;
+            cursor: pointer;
+            border: none;
+            background: none;
+            color: inherit;
+            font: inherit;
+            text-align: center;
+        }
+
+        .squad-inner {
+            position: relative;
+            width: 100%;
+            height: 100%;
+            transition: transform 0.8s cubic-bezier(0.34, 1.3, 0.64, 1);
+            transform-style: preserve-3d;
+        }
+
+        .squad-card.flipped .squad-inner { transform: rotateY(180deg); }
+
+        .squad-face {
+            position: absolute;
+            inset: 0;
+            padding: 1.5rem;
+            border-radius: var(--radius);
+            backface-visibility: hidden;
+            -webkit-backface-visibility: hidden;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            gap: 0.5rem;
+            background: var(--panel);
+            border: 1px solid var(--border);
+            overflow: hidden;
+        }
+
+        .squad-face::before {
+            content: '';
+            position: absolute;
+            inset: auto -30% -50% -30%;
+            height: 70%;
+            background: radial-gradient(ellipse, var(--c), transparent 65%);
+            opacity: 0.35;
+            transition: opacity 0.3s;
+        }
+
+        .squad-card:hover .squad-face::before { opacity: 0.6; }
+        .squad-card:hover .squad-face { border-color: var(--c); }
+
+        .squad-face .turtle { width: 120px; height: 120px; transition: transform 0.3s; }
+        .squad-card:hover .squad-face .turtle { transform: rotate(-8deg) scale(1.06); }
+
+        .squad-face h3 { font-family: var(--font-display); font-size: 1rem; }
+
+        .role {
+            font-size: 0.75rem;
+            letter-spacing: 0.15em;
+            text-transform: uppercase;
+            color: var(--c);
+        }
+
+        .weapon { font-size: 0.85rem; color: var(--muted); }
+
+        .squad-back {
+            transform: rotateY(180deg);
+            background: linear-gradient(160deg, var(--c), var(--bg-2) 85%);
+        }
+
+        .squad-back blockquote { font-size: 1.1rem; font-weight: 500; position: relative; }
+        .squad-back .hint, .squad-face .hint { font-size: 0.75rem; color: var(--muted); position: relative; }
+        .squad-back .fav { font-family: var(--font-display); font-size: 2.6rem; position: relative; }
+
+        /* Features */
         .features-grid {
             display: grid;
             grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
-            gap: 2rem;
+            gap: 1.5rem;
         }
 
         .feature-card {
-            background: white;
+            --x: 50%;
+            --y: 50%;
+            position: relative;
             padding: 2rem;
-            border-radius: 0.75rem;
-            box-shadow: var(--shadow-md);
-            transition: transform 0.3s ease, box-shadow 0.3s ease;
+            overflow: hidden;
+            transition: transform 0.3s ease, border-color 0.3s ease;
         }
 
-        .feature-card:hover {
-            transform: translateY(-4px);
-            box-shadow: var(--shadow-lg);
+        .feature-card::before {
+            content: '';
+            position: absolute;
+            inset: 0;
+            background: radial-gradient(400px circle at var(--x) var(--y), rgba(0, 229, 255, 0.15), transparent 45%);
+            opacity: 0;
+            transition: opacity 0.3s;
         }
+
+        .feature-card:hover { border-color: rgba(0, 229, 255, 0.5); transform: translateY(-4px); }
+        .feature-card:hover::before { opacity: 1; }
 
         .feature-icon {
-            font-size: 2.5rem;
-            margin-bottom: 1rem;
-        }
-
-        .feature-card h3 {
-            font-size: 1.25rem;
-            margin-bottom: 0.75rem;
-            color: var(--text-dark);
-        }
-
-        .feature-card p {
-            color: var(--text-light);
-            line-height: 1.8;
-        }
-
-        /* How It Works Section */
-        .how-it-works {
-            padding: 6rem 2rem;
-            background: white;
-        }
-
-        .how-it-works-container {
-            max-width: 1200px;
-            margin: 0 auto;
-        }
-
-        .steps-grid {
+            width: 56px;
+            height: 56px;
             display: grid;
-            grid-template-columns: repeat(auto-fit, minmax(250px, 1fr));
-            gap: 2rem;
-            margin-top: 3rem;
+            place-items: center;
+            font-size: 1.7rem;
+            border-radius: 14px;
+            background: linear-gradient(140deg, rgba(0, 229, 255, 0.2), rgba(255, 46, 147, 0.2));
+            border: 1px solid var(--border);
+            margin-bottom: 1.2rem;
+            position: relative;
         }
 
-        .step {
-            text-align: center;
+        .feature-card h3 { font-size: 1.2rem; margin-bottom: 0.6rem; position: relative; }
+        .feature-card p { color: var(--muted); position: relative; }
+
+        /* How it works timeline */
+        .timeline {
+            position: relative;
+            display: grid;
+            grid-template-columns: repeat(5, 1fr);
+            gap: 1.5rem;
+            padding-top: 1rem;
         }
+
+        .timeline-line {
+            position: absolute;
+            top: calc(1rem + 32px);
+            left: 10%;
+            right: 10%;
+            height: 3px;
+            background: var(--border);
+            border-radius: 3px;
+            overflow: hidden;
+        }
+
+        .timeline-line span {
+            display: block;
+            height: 100%;
+            width: 0;
+            background: var(--grad);
+            box-shadow: 0 0 12px var(--cyan);
+            transition: width 0.2s linear;
+        }
+
+        .step { text-align: center; position: relative; }
 
         .step-number {
-            width: 3.5rem;
-            height: 3.5rem;
-            background: var(--primary-color);
-            color: white;
+            width: 64px;
+            height: 64px;
+            margin: 0 auto 1.2rem;
             border-radius: 50%;
-            display: flex;
-            align-items: center;
-            justify-content: center;
-            font-size: 1.5rem;
-            font-weight: 700;
-            margin: 0 auto 1.5rem;
+            display: grid;
+            place-items: center;
+            font-family: var(--font-display);
+            font-size: 1.4rem;
+            font-weight: 800;
+            background: var(--bg-2);
+            border: 2px solid var(--border);
+            position: relative;
+            transition: all 0.4s ease;
         }
 
-        .step h3 {
-            font-size: 1.25rem;
-            margin-bottom: 0.75rem;
-            color: var(--text-dark);
+        .step.lit .step-number {
+            border-color: var(--cyan);
+            box-shadow: 0 0 24px rgba(0, 229, 255, 0.6);
+            color: var(--cyan);
         }
 
-        .step p {
-            color: var(--text-light);
-            line-height: 1.8;
-        }
+        .step h3 { font-size: 1.1rem; margin-bottom: 0.5rem; }
+        .step p { color: var(--muted); font-size: 0.95rem; }
 
-        /* Tech Stack Section */
-        .tech-stack {
-            padding: 6rem 2rem;
-            background: var(--bg-light);
-        }
-
-        .tech-stack-container {
-            max-width: 1200px;
-            margin: 0 auto;
-        }
-
+        /* Tech */
         .tech-items {
             display: grid;
-            grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
-            gap: 2rem;
-            margin-top: 3rem;
+            grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+            gap: 1.5rem;
         }
 
         .tech-item {
-            background: white;
-            padding: 1.5rem;
-            border-radius: 0.5rem;
+            padding: 1.6rem;
             text-align: center;
-            box-shadow: var(--shadow-sm);
-            border: 1px solid var(--border-color);
+            transition: transform 0.15s ease-out;
+            transform-style: preserve-3d;
         }
 
-        .tech-item h4 {
-            font-size: 1rem;
-            font-weight: 600;
-            color: var(--text-dark);
-            margin-bottom: 0.5rem;
-        }
+        .tech-item .tech-icon { font-size: 2rem; margin-bottom: 0.6rem; display: block; }
+        .tech-item h4 { font-family: var(--font-display); font-size: 0.9rem; letter-spacing: 0.05em; margin-bottom: 0.4rem; }
+        .tech-item p { font-size: 0.9rem; color: var(--muted); }
 
-        .tech-item p {
-            font-size: 0.875rem;
-            color: var(--text-light);
-        }
+        /* CTA */
+        .cta-section { padding: 6rem 2rem; }
 
-        /* CTA Section */
-        .cta-section {
-            background: linear-gradient(135deg, var(--primary-color) 0%, var(--secondary-color) 100%);
-            color: white;
-            padding: 4rem 2rem;
-            text-align: center;
-        }
-
-        .cta-section-container {
-            max-width: 800px;
+        .cta-box {
+            max-width: 900px;
             margin: 0 auto;
+            text-align: center;
+            padding: 4rem 2rem;
+            border-radius: 28px;
+            position: relative;
+            overflow: hidden;
+            background: linear-gradient(135deg, rgba(0, 229, 255, 0.15), rgba(123, 92, 255, 0.2), rgba(255, 46, 147, 0.15));
+            border: 1px solid var(--border);
         }
 
-        .cta-section h2 {
-            font-size: 2rem;
-            margin-bottom: 1rem;
+        .cta-box::before {
+            content: '';
+            position: absolute;
+            inset: -50%;
+            background: conic-gradient(from 0deg, transparent, rgba(0, 229, 255, 0.25), transparent 30%);
+            animation: spin 8s linear infinite;
         }
 
-        .cta-section p {
-            font-size: 1.1rem;
-            margin-bottom: 2rem;
-            opacity: 0.95;
-        }
+        .cta-box > * { position: relative; }
+
+        .cta-box h2 { font-family: var(--font-display); font-size: clamp(1.6rem, 3.5vw, 2.4rem); margin-bottom: 1rem; }
+        .cta-box p { color: var(--muted); font-size: 1.1rem; margin-bottom: 2rem; }
 
         /* Footer */
         footer {
-            background: var(--text-dark);
-            color: white;
+            border-top: 1px solid var(--border);
             padding: 3rem 2rem;
             text-align: center;
-        }
-
-        .footer-container {
-            max-width: 1200px;
-            margin: 0 auto;
+            background: rgba(7, 10, 31, 0.8);
         }
 
         .footer-links {
@@ -348,165 +822,239 @@
             flex-wrap: wrap;
         }
 
-        .footer-links a {
-            color: #d1d5db;
-            text-decoration: none;
-            transition: color 0.3s ease;
+        .footer-links a { color: var(--muted); text-decoration: none; transition: color 0.25s; }
+        .footer-links a:hover { color: var(--cyan); }
+
+        .footer-bottom { font-size: 0.85rem; color: var(--muted); }
+        .footer-bottom kbd {
+            font-family: var(--font-display);
+            font-size: 0.7rem;
+            padding: 0.1rem 0.4rem;
+            border: 1px solid var(--border);
+            border-radius: 4px;
+            color: var(--green);
         }
 
-        .footer-links a:hover {
-            color: white;
+        /* Pizza rain + toast */
+        .pizza {
+            position: fixed;
+            top: -60px;
+            z-index: 999;
+            pointer-events: none;
+            animation: fall linear forwards;
         }
 
-        .footer-bottom {
-            border-top: 1px solid rgba(255, 255, 255, 0.1);
-            padding-top: 1.5rem;
-            font-size: 0.875rem;
-            color: #d1d5db;
+        @keyframes fall {
+            to { transform: translateY(115vh) rotate(720deg); }
+        }
+
+        .toast {
+            position: fixed;
+            left: 50%;
+            bottom: 2rem;
+            z-index: 1000;
+            transform: translate(-50%, 150%);
+            padding: 0.9rem 1.6rem;
+            border-radius: 999px;
+            background: var(--green);
+            color: #07210a;
+            font-family: var(--font-display);
+            font-weight: 800;
+            box-shadow: 0 0 30px rgba(125, 255, 90, 0.6);
+            transition: transform 0.4s cubic-bezier(0.34, 1.56, 0.64, 1);
+        }
+
+        .toast.show { transform: translate(-50%, 0); }
+
+        .visually-hidden {
+            position: absolute;
+            width: 1px;
+            height: 1px;
+            overflow: hidden;
+            clip: rect(0 0 0 0);
+            white-space: nowrap;
         }
 
         /* Responsive */
+        @media (max-width: 960px) {
+            .hero-container { grid-template-columns: 1fr; text-align: center; }
+            .hero p.lead { margin-left: auto; margin-right: auto; }
+            .hero-buttons, .stats { justify-content: center; }
+            .hero-visual { height: 380px; }
+            .orbit { width: 320px; height: 320px; }
+            .orbit .poker-card:nth-child(1) { transform: rotate(0deg) translateY(-160px) rotate(0deg); }
+            .orbit .poker-card:nth-child(2) { transform: rotate(72deg) translateY(-160px) rotate(-72deg); }
+            .orbit .poker-card:nth-child(3) { transform: rotate(144deg) translateY(-160px) rotate(-144deg); }
+            .orbit .poker-card:nth-child(4) { transform: rotate(216deg) translateY(-160px) rotate(-216deg); }
+            .orbit .poker-card:nth-child(5) { transform: rotate(288deg) translateY(-160px) rotate(-288deg); }
+            .squad-grid { grid-template-columns: repeat(2, 1fr); }
+            .timeline { grid-template-columns: 1fr; gap: 2rem; }
+            .timeline-line { display: none; }
+        }
+
         @media (max-width: 768px) {
-            .nav-links {
-                gap: 1rem;
-            }
-
-            .hero h1 {
-                font-size: 2rem;
-            }
-
-            .hero p {
-                font-size: 1rem;
-            }
-
-            .hero-buttons {
-                flex-direction: column;
-            }
-
-            .btn {
-                width: 100%;
-            }
-
-            .section-title {
-                font-size: 1.75rem;
-            }
-
-            .features-grid,
-            .steps-grid,
-            .tech-items {
-                grid-template-columns: 1fr;
-            }
+            .nav-container { flex-direction: column; padding: 0.8rem 1rem; }
+            .nav-links { gap: 1rem; flex-wrap: wrap; justify-content: center; font-size: 0.9rem; }
+            .section { padding: 4rem 1rem; }
+            .hero { padding: 3rem 1rem; }
+            .hero-buttons { flex-direction: column; }
+            .btn { width: 100%; }
+            .dojo-controls .btn { width: auto; }
+            .table { grid-template-columns: repeat(3, 1fr); row-gap: 1.5rem; }
+            .dojo { padding: 1.2rem; }
         }
 
-        @media (max-width: 640px) {
-            .nav-container {
-                padding: 1rem;
-                flex-direction: column;
-                gap: 1rem;
-            }
-
-            .nav-links {
-                flex-direction: column;
-                gap: 0.5rem;
-                width: 100%;
-            }
-
-            .nav-links a {
-                padding: 0.5rem 0;
-            }
-
-            .hero {
-                padding: 3rem 1rem;
-            }
-
-            .hero h1 {
-                font-size: 1.5rem;
-            }
-
-            .hero p {
-                font-size: 0.95rem;
-            }
+        @media (max-width: 520px) {
+            .squad-grid { grid-template-columns: 1fr; }
+            .hero-visual { height: 320px; }
+            .orbit { width: 260px; height: 260px; }
+            .orbit .poker-card { width: 48px; height: 68px; margin: -34px 0 0 -24px; font-size: 1rem; }
+            .orbit .poker-card:nth-child(1) { transform: rotate(0deg) translateY(-130px) rotate(0deg); }
+            .orbit .poker-card:nth-child(2) { transform: rotate(72deg) translateY(-130px) rotate(-72deg); }
+            .orbit .poker-card:nth-child(3) { transform: rotate(144deg) translateY(-130px) rotate(-144deg); }
+            .orbit .poker-card:nth-child(4) { transform: rotate(216deg) translateY(-130px) rotate(-216deg); }
+            .orbit .poker-card:nth-child(5) { transform: rotate(288deg) translateY(-130px) rotate(-288deg); }
+            .hero-turtle { width: 160px; height: 160px; }
         }
 
-        /* Animations */
-        @keyframes fadeIn {
-            from {
-                opacity: 0;
-                transform: translateY(20px);
+        @media (prefers-reduced-motion: reduce) {
+            *, *::before, *::after {
+                animation-duration: 0.001ms !important;
+                animation-iteration-count: 1 !important;
+                transition-duration: 0.001ms !important;
             }
-            to {
-                opacity: 1;
-                transform: translateY(0);
-            }
-        }
-
-        .feature-card,
-        .step,
-        .tech-item {
-            animation: fadeIn 0.6s ease-out;
+            html { scroll-behavior: auto; }
+            .reveal { opacity: 1; transform: none; }
         }
     </style>
 </head>
 <body>
+    <canvas id="bg-canvas" aria-hidden="true"></canvas>
+    <div class="grid-floor" aria-hidden="true"></div>
+    <div class="cursor-glow" aria-hidden="true"></div>
+
     <!-- Navigation -->
     <nav>
         <div class="nav-container">
-            <a href="#" class="nav-logo">
-                <span>🎴</span> Planning Poker
+            <a href="#top" class="nav-logo" aria-label="Planning Poker home">
+                <span data-turtle="#7dff5a"></span>
+                <span>Planning Poker<small>Ninja Turtle Edition</small></span>
             </a>
             <ul class="nav-links">
+                <li><a href="#dojo">Dojo</a></li>
+                <li><a href="#squad">Squad</a></li>
                 <li><a href="#features">Features</a></li>
                 <li><a href="#how-it-works">How It Works</a></li>
                 <li><a href="#tech">Tech Stack</a></li>
-                <li><a href="#how-it-works" class="cta">Get Started</a></li>
+                <li><a href="#dojo" class="cta">Get Started</a></li>
             </ul>
         </div>
+        <div class="scroll-progress" aria-hidden="true"></div>
     </nav>
 
-    <!-- Hero Section -->
-    <section class="hero">
+    <!-- Hero -->
+    <section class="hero" id="top">
         <div class="hero-container">
-            <h1>Agile Estimation Made Simple</h1>
-            <p>Planning Poker is a web-based tool for collaborative team estimation. Vote privately, reveal together, and reach consensus on story points.</p>
-            <div class="hero-buttons">
-                <button class="btn btn-primary" onclick="document.location='#start'">Start Estimating</button>
-                <a href="https://github.com/AI-Assisted-Coding-Training/ai-assisted-training-birmingham-mutant-ninja-turtles" class="btn btn-secondary">View on GitHub</a>
+            <div>
+                <span class="badge"><span class="dot"></span>Kainos AI Workshop · Birmingham</span>
+                <h1>Estimate like a <span class="gradient-text">Ninja</span>.</h1>
+                <div class="typer" aria-live="polite"><span id="typer-text"></span></div>
+                <p class="lead">Planning Poker is a real-time tool for agile teams to estimate together. Everyone votes in private, the cards are revealed at once and the team agrees on story points.</p>
+                <div class="hero-buttons">
+                    <a href="#dojo" class="btn btn-primary">🥷 Enter the Dojo</a>
+                    <a href="https://github.com/AI-Assisted-Coding-Training/ai-assisted-training-birmingham-mutant-ninja-turtles" class="btn btn-secondary">View on GitHub</a>
+                </div>
+                <div class="stats">
+                    <div class="stat"><strong class="gradient-text" data-count="4">0</strong><span>Ninja estimators</span></div>
+                    <div class="stat"><strong class="gradient-text" data-count="13">0</strong><span>Max sane story points</span></div>
+                    <div class="stat"><strong class="gradient-text">∞</strong><span>Pizza slices</span></div>
+                </div>
+            </div>
+            <div class="hero-visual" aria-hidden="true">
+                <div class="orbit">
+                    <div class="poker-card"><span>1</span></div>
+                    <div class="poker-card"><span>3</span></div>
+                    <div class="poker-card"><span>5</span></div>
+                    <div class="poker-card"><span>8</span></div>
+                    <div class="poker-card"><span>?</span></div>
+                </div>
+                <button class="hero-turtle" id="hero-turtle" tabindex="-1" data-turtle="#00e5ff"></button>
+                <div class="speech" id="speech">Cowabunga!</div>
             </div>
         </div>
     </section>
 
-    <!-- Features Section -->
-    <section class="features" id="features">
-        <div class="features-container">
+    <!-- Interactive Dojo -->
+    <section class="section" id="dojo">
+        <div class="container">
+            <span class="eyebrow">Try it now</span>
+            <h2 class="section-title">The Estimation <span class="gradient-text">Dojo</span></h2>
+            <p class="section-sub">Play a practice round against the Turtle Squad. Pick a card, wait for the squad to vote, then reveal. If everyone picks the same card, you get pizza.</p>
+
+            <div class="dojo glass reveal">
+                <div class="dojo-story">
+                    <strong id="story-id">STORY-42</strong>
+                    <span id="story-text">As a ninja, I want to log in with a throwing star so that I can skip passwords.</span>
+                </div>
+
+                <div class="table" id="table"></div>
+
+                <div class="dojo-result" id="dojo-result" aria-live="polite">Pick a card to cast your secret vote.</div>
+
+                <div class="hand" id="hand" role="group" aria-label="Your estimate cards"></div>
+
+                <div class="dojo-controls">
+                    <button class="btn btn-green" id="reveal-btn" disabled>⚡ Reveal Votes</button>
+                    <button class="btn btn-secondary" id="reset-btn">↻ Next Story</button>
+                </div>
+            </div>
+        </div>
+    </section>
+
+    <!-- Squad -->
+    <section class="section" id="squad">
+        <div class="container">
+            <span class="eyebrow">Meet the team</span>
+            <h2 class="section-title">The Turtle <span class="gradient-text">Squad</span></h2>
+            <p class="section-sub">Four teenage estimators, trained in the ancient art of Fibonacci. Click a card to hear from each of them.</p>
+            <div class="squad-grid" id="squad-grid"></div>
+        </div>
+    </section>
+
+    <!-- Features -->
+    <section class="section" id="features">
+        <div class="container">
+            <span class="eyebrow">Ninja skills</span>
             <h2 class="section-title">Why Planning Poker?</h2>
+            <p class="section-sub">Everything your team needs to estimate quickly and fairly, without lots of setup.</p>
             <div class="features-grid">
-                <div class="feature-card">
+                <div class="feature-card glass reveal">
                     <div class="feature-icon">🤝</div>
                     <h3>Real-Time Collaboration</h3>
                     <p>Your entire team votes simultaneously on story points. See results instantly when the host reveals votes, fostering productive discussions.</p>
                 </div>
-                <div class="feature-card">
-                    <div class="feature-icon">🔒</div>
+                <div class="feature-card glass reveal">
+                    <div class="feature-icon">🥷</div>
                     <h3>Private Voting</h3>
                     <p>Votes are hidden until revealed, preventing anchoring bias and ensuring each team member votes independently based on their honest assessment.</p>
                 </div>
-                <div class="feature-card">
+                <div class="feature-card glass reveal">
                     <div class="feature-icon">🎯</div>
                     <h3>Flexible Scoring</h3>
                     <p>Support for Fibonacci sequences, T-shirt sizes, or any custom deck. Adapt the tool to your team's preferred estimation scale.</p>
                 </div>
-                <div class="feature-card">
+                <div class="feature-card glass reveal">
                     <div class="feature-icon">🌐</div>
                     <h3>Easy Room Creation</h3>
                     <p>Create a room with a simple URL. Share the link with your team and start estimating immediately—no signup required.</p>
                 </div>
-                <div class="feature-card">
+                <div class="feature-card glass reveal">
                     <div class="feature-icon">⚡</div>
-                    <h3>Fast & Lightweight</h3>
+                    <h3>Fast &amp; Lightweight</h3>
                     <p>Built as a pure client-side application with minimal dependencies. Quick to load and responsive on any device.</p>
                 </div>
-                <div class="feature-card">
-                    <div class="feature-icon">🎨</div>
+                <div class="feature-card glass reveal">
+                    <div class="feature-icon">🍕</div>
                     <h3>Clean Interface</h3>
                     <p>Intuitive design that works seamlessly in remote meetings. Clear visual feedback for all estimation activities.</p>
                 </div>
@@ -514,121 +1062,507 @@
         </div>
     </section>
 
-    <!-- How It Works Section -->
-    <section class="how-it-works" id="how-it-works">
-        <div class="how-it-works-container">
+    <!-- How It Works -->
+    <section class="section" id="how-it-works">
+        <div class="container">
+            <span class="eyebrow">The way of the ninja</span>
             <h2 class="section-title">How It Works</h2>
-            <div class="steps-grid">
-                <div class="step">
+            <p class="section-sub">Five steps from backlog to agreed estimate.</p>
+            <div class="timeline" id="timeline">
+                <div class="timeline-line" aria-hidden="true"><span id="timeline-fill"></span></div>
+                <div class="step reveal">
                     <div class="step-number">1</div>
                     <h3>Create Room</h3>
                     <p>One person creates a room and becomes the host. Share the generated URL with your team.</p>
                 </div>
-                <div class="step">
+                <div class="step reveal">
                     <div class="step-number">2</div>
                     <h3>Join Team</h3>
                     <p>Team members join using the room URL. Everyone can see who's in the room and their status.</p>
                 </div>
-                <div class="step">
+                <div class="step reveal">
                     <div class="step-number">3</div>
                     <h3>Vote Privately</h3>
                     <p>For each work item, team members select a card representing their estimate. Votes remain hidden.</p>
                 </div>
-                <div class="step">
+                <div class="step reveal">
                     <div class="step-number">4</div>
-                    <h3>Reveal & Discuss</h3>
+                    <h3>Reveal &amp; Discuss</h3>
                     <p>The host reveals votes. Discuss any significant differences until the team reaches consensus.</p>
                 </div>
-                <div class="step">
+                <div class="step reveal">
                     <div class="step-number">5</div>
-                    <h3>Record & Move On</h3>
+                    <h3>Record &amp; Move On</h3>
                     <p>Record the agreed estimate and reset for the next item. Continue until all work items are estimated.</p>
                 </div>
             </div>
         </div>
     </section>
 
-    <!-- Tech Stack Section -->
-    <section class="tech-stack" id="tech">
-        <div class="tech-stack-container">
+    <!-- Tech Stack -->
+    <section class="section" id="tech">
+        <div class="container">
+            <span class="eyebrow">Under the shell</span>
             <h2 class="section-title">Built With Modern Tech</h2>
+            <p class="section-sub">A simple stack that is quick to build on.</p>
             <div class="tech-items">
-                <div class="tech-item">
+                <div class="tech-item glass reveal">
+                    <span class="tech-icon">🧩</span>
                     <h4>Frontend</h4>
                     <p>Vanilla JavaScript, HTML5, CSS3</p>
                 </div>
-                <div class="tech-item">
+                <div class="tech-item glass reveal">
+                    <span class="tech-icon">📡</span>
                     <h4>Real-Time Communication</h4>
                     <p>WebSocket API</p>
                 </div>
-                <div class="tech-item">
+                <div class="tech-item glass reveal">
+                    <span class="tech-icon">🖥️</span>
                     <h4>Backend</h4>
                     <p>Node.js WebSocket Server</p>
                 </div>
-                <div class="tech-item">
+                <div class="tech-item glass reveal">
+                    <span class="tech-icon">🚀</span>
                     <h4>Deployment</h4>
-                    <p>GitHub Pages & Render</p>
+                    <p>GitHub Pages &amp; Render</p>
                 </div>
             </div>
         </div>
     </section>
 
-    <!-- CTA Section -->
+    <!-- CTA -->
     <section class="cta-section" id="start">
-        <div class="cta-section-container">
+        <div class="cta-box reveal">
             <h2>Ready to Estimate Better?</h2>
-            <p>Start your first Planning Poker session today. No installation required.</p>
+            <p>The full multiplayer app is coming soon. No installation will be needed.</p>
             <span class="btn btn-primary" aria-disabled="true">App coming soon</span>
         </div>
     </section>
 
     <!-- Footer -->
     <footer>
-        <div class="footer-container">
-            <div class="footer-links">
-                <a href="https://github.com/AI-Assisted-Coding-Training/ai-assisted-training-birmingham-mutant-ninja-turtles/blob/main/docs/api-contract.md">API Documentation</a>
-                <a href="https://github.com/AI-Assisted-Coding-Training/ai-assisted-training-birmingham-mutant-ninja-turtles">GitHub Repository</a>
-                <a href="https://github.com/AI-Assisted-Coding-Training/ai-assisted-training-birmingham-mutant-ninja-turtles/issues">Issues</a>
-            </div>
-            <div class="footer-bottom">
-                <p>&copy; 2026 Planning Poker. Built for agile teams.</p>
-            </div>
+        <div class="footer-links">
+            <a href="https://github.com/AI-Assisted-Coding-Training/ai-assisted-training-birmingham-mutant-ninja-turtles/blob/main/docs/api-contract.md">API Documentation</a>
+            <a href="https://github.com/AI-Assisted-Coding-Training/ai-assisted-training-birmingham-mutant-ninja-turtles">GitHub Repository</a>
+            <a href="https://github.com/AI-Assisted-Coding-Training/ai-assisted-training-birmingham-mutant-ninja-turtles/issues">Issues</a>
+        </div>
+        <div class="footer-bottom">
+            <p>&copy; 2026 Planning Poker · Built by the Birmingham Mutant Ninja Turtles at the Kainos AI Workshop.</p>
+            <p>Psst… type <kbd>cowabunga</kbd> anywhere on the page.</p>
         </div>
     </footer>
 
+    <div class="toast" id="toast" role="status" aria-live="polite"></div>
+
     <script>
-        // Smooth scrolling for anchor links
-        document.querySelectorAll('a[href^="#"]').forEach(anchor => {
-            anchor.addEventListener('click', function (e) {
-                e.preventDefault();
-                const target = document.querySelector(this.getAttribute('href'));
-                if (target) {
-                    target.scrollIntoView({
-                        behavior: 'smooth',
-                        block: 'start'
-                    });
+        const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+        // ---------- Turtle SVG (original artwork, mask colour configurable) ----------
+        let turtleId = 0;
+        function turtleSVG(mask) {
+            const id = 'tc' + (turtleId++);
+            return `<svg class="turtle" viewBox="0 0 120 120" aria-hidden="true">
+                <defs><clipPath id="${id}"><circle cx="60" cy="62" r="44"/></clipPath></defs>
+                <path d="M100 50 q16 -8 18 6 q-9 -1 -17 5z" fill="${mask}"/>
+                <path d="M100 60 q14 6 10 20 q-5 -9 -13 -13z" fill="${mask}"/>
+                <circle cx="60" cy="62" r="44" fill="#5fbf3c"/>
+                <g clip-path="url(#${id})">
+                    <ellipse cx="60" cy="100" rx="46" ry="22" fill="#4a9e2c"/>
+                    <rect x="10" y="44" width="100" height="24" fill="${mask}"/>
+                </g>
+                <ellipse cx="43" cy="56" rx="11" ry="8" fill="#fff"/>
+                <ellipse cx="77" cy="56" rx="11" ry="8" fill="#fff"/>
+                <g class="pupils"><circle cx="43" cy="57" r="4.2" fill="#0b0b14"/><circle cx="77" cy="57" r="4.2" fill="#0b0b14"/></g>
+                <path d="M44 82 q16 13 32 0" stroke="#1d4d12" stroke-width="4" fill="none" stroke-linecap="round"/>
+            </svg>`;
+        }
+        document.querySelectorAll('[data-turtle]').forEach(el => { el.innerHTML = turtleSVG(el.dataset.turtle); });
+
+        const squad = [
+            { name: 'Fibonardo', role: 'The Leader', color: '#2f7bff', weapon: '⚔️ Twin Fibonacci katanas', fav: '5', quote: '“1, 2, 3, 5, 8… discipline is a sequence, brothers.”' },
+            { name: 'Refactorello', role: 'The Tech Wizard', color: '#a855f7', weapon: '🪄 Bo staff of clean code', fav: '8', quote: '“A 13 is really just two 8s in a trench coat. Split the story!”' },
+            { name: 'Sprintphael', role: 'The Challenger', color: '#ff3b4f', weapon: '🔱 Sai of hard questions', fav: '13', quote: '“You voted 2? Defend that estimate in the dojo!”' },
+            { name: 'Backlogangelo', role: 'The Party Dude', color: '#ff9f1c', weapon: '🍕 Nunchucks of good vibes', fav: '☕', quote: '“Cowabunga! Can we estimate pizza toppings next?”' }
+        ];
+
+        // ---------- Squad cards ----------
+        const squadGrid = document.getElementById('squad-grid');
+        squad.forEach(t => {
+            const card = document.createElement('button');
+            card.className = 'squad-card reveal';
+            card.style.setProperty('--c', t.color);
+            card.setAttribute('aria-label', `${t.name}, ${t.role}. Show quote`);
+            card.innerHTML = `
+                <div class="squad-inner">
+                    <div class="squad-face">
+                        ${turtleSVG(t.color)}
+                        <h3>${t.name}</h3>
+                        <span class="role">${t.role}</span>
+                        <span class="weapon">${t.weapon}</span>
+                        <span class="hint">Tap to flip ↻</span>
+                    </div>
+                    <div class="squad-face squad-back">
+                        <span class="fav">${t.fav}</span>
+                        <blockquote>${t.quote}</blockquote>
+                        <span class="hint">Favourite card · tap to flip back</span>
+                    </div>
+                </div>`;
+            card.addEventListener('click', () => card.classList.toggle('flipped'));
+            squadGrid.appendChild(card);
+        });
+
+        // ---------- Dojo game ----------
+        const deck = ['0', '1', '2', '3', '5', '8', '13', '21', '?', '☕'];
+        const numeric = deck.filter(v => !isNaN(v));
+        const stories = [
+            ['STORY-42', 'As a ninja, I want to log in with a throwing star so that I can skip passwords.'],
+            ['STORY-07', 'As a host, I want to reveal all votes at once so that nobody anchors on early votes.'],
+            ['STORY-13', 'As a turtle, I want to order pizza from the retro screen so that the sprint keeps going.'],
+            ['STORY-21', 'As a team member, I want to join a room from a shared link so that I can vote straight away.'],
+            ['STORY-99', 'As the sensei, I want a report of all estimates so that I can plan the next sprint.']
+        ];
+        let storyIndex = 0;
+        let myVote = null;
+        let squadVotes = [];
+        let revealed = false;
+        let voteTimers = [];
+
+        const table = document.getElementById('table');
+        const hand = document.getElementById('hand');
+        const result = document.getElementById('dojo-result');
+        const revealBtn = document.getElementById('reveal-btn');
+        const resetBtn = document.getElementById('reset-btn');
+
+        function seatHTML(avatar, name) {
+            return `${avatar}<div class="seat-name">${name}</div>
+                <div class="flip" aria-hidden="true"><div class="flip-inner"><div class="flip-face flip-back">✓</div><div class="flip-face flip-front"></div></div></div>`;
+        }
+
+        const seats = [];
+        const youSeat = document.createElement('div');
+        youSeat.className = 'seat';
+        youSeat.innerHTML = seatHTML('<div class="seat-you">🫵</div>', 'You');
+        table.appendChild(youSeat);
+        squad.forEach(t => {
+            const s = document.createElement('div');
+            s.className = 'seat';
+            s.innerHTML = seatHTML(turtleSVG(t.color), t.name);
+            table.appendChild(s);
+            seats.push(s);
+        });
+
+        deck.forEach(v => {
+            const b = document.createElement('button');
+            b.textContent = v;
+            b.setAttribute('aria-pressed', 'false');
+            b.setAttribute('aria-label', v === '?' ? 'Unsure' : v === '☕' ? 'Need a break' : `${v} points`);
+            b.addEventListener('click', () => pickCard(v, b));
+            hand.appendChild(b);
+        });
+
+        function turtleVote(i) {
+            if (i === 3 && Math.random() < 0.12) return '☕';
+            const base = numeric.includes(myVote) ? numeric.indexOf(myVote) : 3 + Math.floor(Math.random() * 3);
+            const r = Math.random();
+            let offset = r < 0.55 ? 0 : r < 0.8 ? 1 : r < 0.95 ? -1 : 2;
+            if (i === 2 && Math.random() < 0.4) offset += 1; // Sprintphael always estimates high
+            const idx = Math.max(0, Math.min(numeric.length - 1, base + offset));
+            return numeric[idx];
+        }
+
+        function pickCard(v, btn) {
+            if (revealed) return;
+            hand.querySelectorAll('button').forEach(b => b.setAttribute('aria-pressed', 'false'));
+            btn.setAttribute('aria-pressed', 'true');
+            myVote = v;
+            youSeat.classList.add('voted');
+
+            voteTimers.forEach(clearTimeout);
+            voteTimers = [];
+            squadVotes = [];
+            seats.forEach((s, i) => {
+                s.classList.remove('voted');
+                s.classList.add('thinking');
+                voteTimers.push(setTimeout(() => {
+                    squadVotes[i] = turtleVote(i);
+                    s.classList.remove('thinking');
+                    s.classList.add('voted');
+                    if (squadVotes.filter(Boolean).length === squad.length) {
+                        revealBtn.disabled = false;
+                        result.innerHTML = 'All votes are in! 🥷 Press <strong>Reveal</strong> when you are ready.';
+                    }
+                }, 400 + Math.random() * 1400));
+            });
+            revealBtn.disabled = true;
+            result.textContent = 'Your vote is hidden. The squad is thinking…';
+        }
+
+        function reveal() {
+            if (revealed || !myVote) return;
+            revealed = true;
+            revealBtn.disabled = true;
+            hand.querySelectorAll('button').forEach(b => (b.disabled = true));
+            const all = [myVote, ...squadVotes];
+            [youSeat, ...seats].forEach((s, i) => {
+                s.querySelector('.flip-front').textContent = all[i];
+                setTimeout(() => s.classList.add('revealed'), i * 150);
+            });
+
+            const nums = all.filter(v => !isNaN(v)).map(Number);
+            const avg = nums.length ? (nums.reduce((a, b) => a + b, 0) / nums.length).toFixed(1) : '–';
+            const idxs = all.filter(v => !isNaN(v)).map(v => numeric.indexOf(v));
+            const spread = idxs.length ? Math.max(...idxs) - Math.min(...idxs) : 0;
+            const consensus = all.every(v => v === all[0]);
+
+            setTimeout(() => {
+                if (consensus) {
+                    result.innerHTML = `<strong class="gradient-text">CONSENSUS: ${all[0]}!</strong> Cowabunga! 🍕 Pizza for everyone.`;
+                    pizzaRain();
+                } else if (spread >= 3) {
+                    result.innerHTML = `Average <strong>${avg}</strong>. The spread is huge 😱 and Sprintphael wants the highest and lowest voters to explain.`;
+                } else if (all.includes('☕')) {
+                    result.innerHTML = `Average <strong>${avg}</strong>. Someone wants a coffee break ☕ (it was Backlogangelo).`;
+                } else {
+                    result.innerHTML = `Average <strong>${avg}</strong>. Close! Talk it through and vote again, ninja.`;
                 }
+            }, 900);
+        }
+
+        function resetRound(nextStory) {
+            voteTimers.forEach(clearTimeout);
+            voteTimers = [];
+            revealed = false;
+            myVote = null;
+            squadVotes = [];
+            revealBtn.disabled = true;
+            [youSeat, ...seats].forEach(s => s.classList.remove('voted', 'thinking', 'revealed'));
+            hand.querySelectorAll('button').forEach(b => { b.disabled = false; b.setAttribute('aria-pressed', 'false'); });
+            if (nextStory) {
+                storyIndex = (storyIndex + 1) % stories.length;
+                document.getElementById('story-id').textContent = stories[storyIndex][0];
+                document.getElementById('story-text').textContent = stories[storyIndex][1];
+            }
+            result.textContent = 'Pick a card to cast your secret vote.';
+        }
+
+        revealBtn.addEventListener('click', reveal);
+        resetBtn.addEventListener('click', () => resetRound(true));
+
+        // ---------- Pizza rain & toast ----------
+        function pizzaRain() {
+            if (reduceMotion) return;
+            const items = ['🍕', '🍕', '🍕', '🐢', '⭐', '🥷'];
+            for (let i = 0; i < 45; i++) {
+                const p = document.createElement('span');
+                p.className = 'pizza';
+                p.setAttribute('aria-hidden', 'true');
+                p.textContent = items[Math.floor(Math.random() * items.length)];
+                p.style.left = Math.random() * 100 + 'vw';
+                p.style.fontSize = 18 + Math.random() * 26 + 'px';
+                p.style.animationDuration = 2 + Math.random() * 2.5 + 's';
+                p.style.animationDelay = Math.random() * 0.8 + 's';
+                document.body.appendChild(p);
+                p.addEventListener('animationend', () => p.remove());
+            }
+        }
+
+        const toast = document.getElementById('toast');
+        let toastTimer;
+        function showToast(msg) {
+            toast.textContent = msg;
+            toast.classList.add('show');
+            clearTimeout(toastTimer);
+            toastTimer = setTimeout(() => toast.classList.remove('show'), 2600);
+        }
+
+        // ---------- Hero turtle speech ----------
+        const lines = ['Cowabunga!', 'Booyakasha… I mean, 8 points!', 'Pizza time? 🍕', 'Shell yeah!', 'Fibonacci FTW!'];
+        const speech = document.getElementById('speech');
+        let speechTimer;
+        document.getElementById('hero-turtle').addEventListener('click', () => {
+            speech.textContent = lines[Math.floor(Math.random() * lines.length)];
+            speech.classList.add('show');
+            clearTimeout(speechTimer);
+            speechTimer = setTimeout(() => speech.classList.remove('show'), 1800);
+        });
+
+        // ---------- Easter egg: type "cowabunga" ----------
+        let typed = '';
+        document.addEventListener('keydown', e => {
+            if (e.key.length !== 1) return;
+            typed = (typed + e.key.toLowerCase()).slice(-9);
+            if (typed === 'cowabunga') {
+                showToast('🐢 COWABUNGA MODE ACTIVATED 🍕');
+                pizzaRain();
+                typed = '';
+            }
+        });
+
+        // ---------- Typewriter ----------
+        const phrases = ['> Vote in stealth.', '> Reveal like a ninja.', '> Zero anchoring bias.', '> Reach consensus. Cowabunga!'];
+        const typerEl = document.getElementById('typer-text');
+        if (reduceMotion) {
+            typerEl.textContent = phrases[0];
+        } else {
+            let p = 0, c = 0, deleting = false;
+            (function tick() {
+                const word = phrases[p];
+                c += deleting ? -1 : 1;
+                typerEl.textContent = word.slice(0, c);
+                let delay = deleting ? 35 : 75;
+                if (!deleting && c === word.length) { deleting = true; delay = 1600; }
+                else if (deleting && c === 0) { deleting = false; p = (p + 1) % phrases.length; delay = 300; }
+                setTimeout(tick, delay);
+            })();
+        }
+
+        // ---------- Mouse-driven effects: eyes, glow, spotlight, tilt ----------
+        const glow = document.querySelector('.cursor-glow');
+        let mouse = { x: -9999, y: -9999 };
+        let rafPending = false;
+
+        function updateEyes() {
+            rafPending = false;
+            document.querySelectorAll('.turtle').forEach(svg => {
+                const r = svg.getBoundingClientRect();
+                if (r.bottom < 0 || r.top > innerHeight || r.width === 0) return;
+                const dx = mouse.x - (r.left + r.width / 2);
+                const dy = mouse.y - (r.top + r.height * 0.47);
+                const a = Math.atan2(dy, dx);
+                const dist = Math.min(1, Math.hypot(dx, dy) / 200);
+                svg.querySelector('.pupils').setAttribute('transform', `translate(${(Math.cos(a) * 5 * dist).toFixed(2)} ${(Math.sin(a) * 3.5 * dist).toFixed(2)})`);
+            });
+        }
+
+        document.addEventListener('mousemove', e => {
+            mouse.x = e.clientX;
+            mouse.y = e.clientY;
+            glow.style.left = e.clientX + 'px';
+            glow.style.top = e.clientY + 'px';
+            if (!rafPending) { rafPending = true; requestAnimationFrame(updateEyes); }
+        });
+
+        document.querySelectorAll('.feature-card').forEach(card => {
+            card.addEventListener('mousemove', e => {
+                const r = card.getBoundingClientRect();
+                card.style.setProperty('--x', e.clientX - r.left + 'px');
+                card.style.setProperty('--y', e.clientY - r.top + 'px');
             });
         });
 
-        // Add scroll animation
-        const observerOptions = {
-            threshold: 0.1,
-            rootMargin: '0px 0px -100px 0px'
-        };
+        if (!reduceMotion) {
+            document.querySelectorAll('.tech-item').forEach(el => {
+                el.addEventListener('mousemove', e => {
+                    const r = el.getBoundingClientRect();
+                    const x = (e.clientX - r.left) / r.width - 0.5;
+                    const y = (e.clientY - r.top) / r.height - 0.5;
+                    el.style.transform = `perspective(600px) rotateY(${x * 18}deg) rotateX(${-y * 18}deg) translateZ(10px)`;
+                });
+                el.addEventListener('mouseleave', () => { el.style.transform = ''; });
+            });
+        }
 
-        const observer = new IntersectionObserver((entries) => {
+        // ---------- Scroll: progress bar, reveal, timeline, counters ----------
+        const progress = document.querySelector('.scroll-progress');
+        const timeline = document.getElementById('timeline');
+        const timelineFill = document.getElementById('timeline-fill');
+        const steps = timeline.querySelectorAll('.step');
+
+        function onScroll() {
+            const max = document.documentElement.scrollHeight - innerHeight;
+            progress.style.width = (max > 0 ? (scrollY / max) * 100 : 0) + '%';
+
+            const r = timeline.getBoundingClientRect();
+            const pct = Math.max(0, Math.min(1, (innerHeight * 0.75 - r.top) / (r.height + innerHeight * 0.2)));
+            timelineFill.style.width = pct * 100 + '%';
+            steps.forEach((s, i) => s.classList.toggle('lit', pct >= (i / (steps.length - 1)) * 0.95 || pct === 1));
+        }
+        addEventListener('scroll', onScroll, { passive: true });
+        onScroll();
+
+        function animateCount(el) {
+            const target = Number(el.dataset.count);
+            const start = performance.now();
+            (function step(now) {
+                const t = Math.min(1, (now - start) / 1200);
+                el.textContent = Math.round(target * (1 - Math.pow(1 - t, 3)));
+                if (t < 1) requestAnimationFrame(step);
+            })(start);
+        }
+
+        const io = new IntersectionObserver(entries => {
             entries.forEach(entry => {
-                if (entry.isIntersecting) {
-                    entry.target.style.opacity = '1';
+                if (!entry.isIntersecting) return;
+                const el = entry.target;
+                if (el.dataset.count) animateCount(el);
+                else {
+                    const siblings = [...el.parentElement.children].filter(c => c.classList.contains('reveal'));
+                    el.style.transitionDelay = Math.max(0, siblings.indexOf(el)) * 80 + 'ms';
+                    el.classList.add('in');
                 }
+                io.unobserve(el);
             });
-        }, observerOptions);
+        }, { threshold: 0.12 });
+        document.querySelectorAll('.reveal, [data-count]').forEach(el => io.observe(el));
 
-        document.querySelectorAll('.feature-card, .step, .tech-item').forEach(el => {
-            el.style.opacity = '0.8';
-            observer.observe(el);
-        });
+        // ---------- Background particle network ----------
+        const canvas = document.getElementById('bg-canvas');
+        const ctx = canvas.getContext('2d');
+        let particles = [];
+        const colors = ['0,229,255', '123,92,255', '255,46,147', '125,255,90'];
+
+        function resize() {
+            canvas.width = innerWidth * devicePixelRatio;
+            canvas.height = innerHeight * devicePixelRatio;
+            canvas.style.width = innerWidth + 'px';
+            canvas.style.height = innerHeight + 'px';
+            ctx.setTransform(devicePixelRatio, 0, 0, devicePixelRatio, 0, 0);
+            const count = Math.min(80, Math.floor(innerWidth * innerHeight / 18000));
+            particles = Array.from({ length: count }, () => ({
+                x: Math.random() * innerWidth,
+                y: Math.random() * innerHeight,
+                vx: (Math.random() - 0.5) * 0.35,
+                vy: (Math.random() - 0.5) * 0.35,
+                r: 1 + Math.random() * 1.8,
+                c: colors[Math.floor(Math.random() * colors.length)]
+            }));
+        }
+
+        function draw() {
+            ctx.clearRect(0, 0, innerWidth, innerHeight);
+            for (let i = 0; i < particles.length; i++) {
+                const p = particles[i];
+                if (!reduceMotion) {
+                    const dx = p.x - mouse.x, dy = p.y - mouse.y;
+                    const d2 = dx * dx + dy * dy;
+                    if (d2 < 14000) { p.x += dx * 0.02; p.y += dy * 0.02; }
+                    p.x += p.vx; p.y += p.vy;
+                    if (p.x < 0 || p.x > innerWidth) p.vx *= -1;
+                    if (p.y < 0 || p.y > innerHeight) p.vy *= -1;
+                }
+                ctx.beginPath();
+                ctx.arc(p.x, p.y, p.r, 0, Math.PI * 2);
+                ctx.fillStyle = `rgba(${p.c},0.8)`;
+                ctx.fill();
+                for (let j = i + 1; j < particles.length; j++) {
+                    const q = particles[j];
+                    const d = Math.hypot(p.x - q.x, p.y - q.y);
+                    if (d < 130) {
+                        ctx.strokeStyle = `rgba(${p.c},${(1 - d / 130) * 0.25})`;
+                        ctx.lineWidth = 1;
+                        ctx.beginPath();
+                        ctx.moveTo(p.x, p.y);
+                        ctx.lineTo(q.x, q.y);
+                        ctx.stroke();
+                    }
+                }
+            }
+            if (!reduceMotion) requestAnimationFrame(draw);
+        }
+
+        addEventListener('resize', () => { resize(); if (reduceMotion) draw(); });
+        resize();
+        draw();
     </script>
 </body>
 </html>
