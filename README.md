@@ -26,13 +26,15 @@ Preflight check: Copilot Chat must reply to `Hello`.
 
 | Path | Contents |
 |---|---|
-| `docs/` | Project documentation, including the [API contract](docs/api-contract.md) |
+| `docs/` | Project documentation and GitHub Pages landing page. Includes [landing page](docs/index.html) and [API contract](docs/api-contract.md) |
 | `.agents/skills/` | Agent skills |
 | `AGENTS.md` | Instructions for AI agents working in this repository |
 
 ## Deployment
 
 The application is built as a static site and deployed to GitHub Pages.
+
+The [Deploy to GitHub Pages](.github/workflows/pages.yml) workflow publishes the `docs/` folder on every push to `main`. Live site: https://ai-assisted-coding-training.github.io/ai-assisted-training-birmingham-mutant-ninja-turtles/
 
 ## How we work
 
