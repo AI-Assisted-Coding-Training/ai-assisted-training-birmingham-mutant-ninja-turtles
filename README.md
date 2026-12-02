@@ -8,6 +8,27 @@ A web application for agile estimation. Team members join a shared room, vote pr
 - **Backend** — an existing service, maintained separately. The frontend talks to it over WebSocket as described in the [API contract](docs/api-contract.md).
 - **Scope** — features, UI and behaviour are defined in the project backlog. Epics, stories and acceptance criteria are the source of truth for what the application does.
 
+## User journey
+
+```mermaid
+flowchart LR
+    A[Create room] --> B[Team joins room]
+    B --> C[Vote privately]
+    C --> D[Reveal votes]
+    D --> E{Consensus?}
+    E -- No --> F[Discuss] --> C
+    E -- Yes --> G[Record estimate]
+    G --> H{More stories?}
+    H -- Yes --> C
+    H -- No --> I[Session complete]
+```
+
+1. **Create room** — a facilitator creates a room and shares the link.
+2. **Join team** — team members join the room.
+3. **Vote privately** — each member picks a card for the current story; votes stay hidden.
+4. **Reveal & discuss** — votes are revealed together; outliers explain their reasoning and the team re-votes if needed.
+5. **Record & move on** — the agreed estimate is recorded and the next story begins.
+
 ## Prerequisites
 
 - Latest [VS Code](https://code.visualstudio.com/)
