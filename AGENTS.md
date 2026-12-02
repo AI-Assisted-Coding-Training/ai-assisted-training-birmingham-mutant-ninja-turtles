@@ -16,7 +16,7 @@ Instructions for AI agents working in this repository. Read this before making c
 ### Current status
 
 - `docs/index.html` holds both the Ninja Turtle themed landing page and the app. Without `?room=` in the address it shows the landing page; with `?room=<id>` it hides the landing sections (`#landing`) and shows the estimation room (`#room-app`).
-- The room (#35) connects to the backend: create a room, share the link, join with a name, and see the live participant list and the Facilitator (`state.hostId`). Voting and reveal (#36) are not built yet.
+- The room (#35, #36) connects to the backend: create a room, share the link, join with a name, see the live participant list and the Facilitator (`state.hostId`), vote privately and let the Facilitator reveal the votes. Starting a new round (#18) is not built yet.
 - The landing page's "Estimation Dojo" is a **local simulation** with bot turtles. It does not connect to the backend.
 - The backlog lives under Epic #10 in Project #11. Use the Backlog Assistant to create or refine stories and the implement-story skill to build them.
 
