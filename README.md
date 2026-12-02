@@ -10,6 +10,8 @@ A web application for agile estimation. Team members join a shared room, vote pr
 
 ## User journey
 
+[Watch the narrated Planning Poker demo (25 seconds)](docs/live-round.webm). Two teammates vote privately, reveal a 6.5 average, compare their cards and start a re-vote. The landing page's **How It Works** player includes English captions.
+
 ```mermaid
 flowchart LR
     A[Create room] --> B[Team joins room]
