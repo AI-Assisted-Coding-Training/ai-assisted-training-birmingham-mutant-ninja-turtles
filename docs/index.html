@@ -988,10 +988,39 @@
             text-transform: uppercase;
         }
 
+        .vote-card {
+            display: grid;
+            place-items: center;
+            min-width: 44px;
+            max-width: 100%;
+            height: 60px;
+            margin-top: 0.35rem;
+            padding: 0 0.45rem;
+            border-radius: 8px;
+            border: 1px solid var(--border);
+            font-family: var(--font-display);
+            font-size: 1.1rem;
+            font-weight: 800;
+            overflow-wrap: anywhere;
+        }
+
+        .vote-card.back {
+            color: var(--green);
+            background: repeating-linear-gradient(45deg, rgba(123, 92, 255, 0.35) 0 6px, rgba(0, 229, 255, 0.18) 6px 12px);
+        }
+
+        .vote-card.face { color: #fff; background: var(--grad); border-color: transparent; }
+        .vote-card.empty { color: var(--muted); border-style: dashed; }
+        .vote-label { font-size: 0.85rem; color: var(--muted); }
+        .vote-label.voted { color: var(--green); }
+        .room-hand { padding-top: 1.25rem; }
+        .vote-controls { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 1rem; }
+
         @media (max-width: 520px) {
             .room-panel { padding: 1.25rem; }
             .share-row { flex-direction: column; }
             .participants { grid-template-columns: repeat(2, 1fr); }
+            .vote-controls { flex-direction: column; align-items: stretch; text-align: center; }
         }
 
         @media (prefers-reduced-motion: reduce) {
@@ -1072,6 +1101,15 @@
                     <h2>Participants <span class="room-muted" id="participant-count"></span></h2>
                     <p class="role-note" id="role-note"></p>
                     <ul class="participants" id="participants"></ul>
+                </div>
+                <div class="room-panel glass">
+                    <h2>Your card</h2>
+                    <p class="role-note" id="vote-status"></p>
+                    <div class="hand room-hand" id="room-hand" role="group" aria-label="Your estimate cards"></div>
+                    <div class="vote-controls">
+                        <p class="room-muted" id="vote-progress"></p>
+                        <button class="btn btn-primary" id="reveal-votes-btn" type="button" hidden>⚡ Reveal votes</button>
+                    </div>
                 </div>
             </div>
 
@@ -1557,7 +1595,7 @@
             try { localStorage.setItem(NAME_KEY, name); } catch { /* storage unavailable: name just isn't remembered */ }
         }
 
-        const room = { id: null, name: '', ws: null, myId: null, state: null, joined: false, timers: [] };
+        const room = { id: null, name: '', ws: null, myId: null, state: null, joined: false, myVote: null, prevVote: undefined, timers: [] };
 
         function showRoomView(view) {
             Object.entries(roomViews).forEach(([key, el]) => { el.hidden = key !== view; });
@@ -1596,6 +1634,8 @@
             room.myId = null;
             room.state = null;
             room.joined = false;
+            room.myVote = null;
+            room.prevVote = undefined;
             connectingText.textContent = message;
             wakeText.hidden = true;
             showRoomView('connecting');
@@ -1618,6 +1658,7 @@
             } else if (msg.type === 'state') {
                 const previous = room.state;
                 room.state = msg;
+                syncMyVote(previous, msg);
                 if (!room.joined) {
                     room.joined = true;
                     clearRoomTimers();
@@ -1628,7 +1669,111 @@
             } else if (msg.type === 'error') {
                 showToast(msg.message);
                 announce(msg.message);
+                if (room.prevVote !== undefined) room.myVote = room.prevVote;
+                room.prevVote = undefined;
+                const me = room.state && room.state.users.find(u => u.id === room.myId);
+                if (me && !me.hasVoted && !room.state.revealed) room.myVote = null;
+                if (room.state) renderRoom();
             }
+        }
+
+        // Keep the local card choice in line with the server: forget it after a reset or a cleared vote,
+        // and once votes are revealed, show exactly the card the server recorded.
+        function syncMyVote(prev, next) {
+            room.prevVote = undefined;
+            if (next.revealed) {
+                const votes = next.votes || {};
+                room.myVote = Object.prototype.hasOwnProperty.call(votes, room.myId) ? votes[room.myId] : null;
+                return;
+            }
+            const was = prev && prev.users.find(u => u.id === room.myId);
+            const now = next.users.find(u => u.id === room.myId);
+            if ((prev && prev.revealed) || (was && was.hasVoted && now && !now.hasVoted)) room.myVote = null;
+        }
+
+        function sendToRoom(msg) {
+            if (!room.ws || room.ws.readyState !== WebSocket.OPEN) {
+                showToast('Not connected to the room');
+                return false;
+            }
+            room.ws.send(JSON.stringify(msg));
+            return true;
+        }
+
+        const roomHand = document.getElementById('room-hand');
+        const revealVotesBtn = document.getElementById('reveal-votes-btn');
+        const cardLabel = v => v === '?' ? 'Unsure' : v === '☕' ? 'Need a break' : `${v} points`;
+
+        deck.forEach(v => {
+            const b = document.createElement('button');
+            b.type = 'button';
+            b.textContent = v;
+            b.dataset.value = v;
+            b.setAttribute('aria-label', cardLabel(v));
+            b.setAttribute('aria-pressed', 'false');
+            b.addEventListener('click', () => castVote(v));
+            roomHand.appendChild(b);
+        });
+
+        function castVote(value) {
+            if (!room.state || room.state.revealed || value === room.myVote) return;
+            if (!sendToRoom({ type: 'vote', value })) return;
+            room.prevVote = room.myVote;
+            room.myVote = value;
+            renderVoting();
+        }
+
+        revealVotesBtn.addEventListener('click', () => {
+            if (sendToRoom({ type: 'reveal' })) revealVotesBtn.disabled = true;
+        });
+
+        function renderVoting() {
+            const { users, hostId, revealed } = room.state;
+            const isHost = hostId === room.myId;
+            roomHand.querySelectorAll('button').forEach(b => {
+                b.setAttribute('aria-pressed', String(b.dataset.value === room.myVote));
+                b.disabled = revealed;
+            });
+            const voted = users.filter(u => u.hasVoted).length;
+            document.getElementById('vote-progress').textContent = revealed
+                ? 'Votes revealed.'
+                : `${voted} of ${users.length} voted`;
+            document.getElementById('vote-status').textContent = revealed
+                ? 'Votes are revealed. Cards are locked for this round.'
+                : isHost
+                    ? 'Pick a card. Everyone\'s votes stay hidden until you reveal them.'
+                    : 'Pick a card. Your vote stays hidden until the Facilitator reveals the votes.';
+            revealVotesBtn.hidden = !isHost || revealed;
+            revealVotesBtn.disabled = false;
+        }
+
+        function voteBadge(user) {
+            const { revealed, votes } = room.state;
+            const value = revealed && votes ? votes[user.id] : undefined;
+            const card = document.createElement('span');
+            card.setAttribute('aria-hidden', 'true');
+            const label = document.createElement('span');
+            label.className = 'vote-label';
+            if (revealed && value !== undefined) {
+                card.className = 'vote-card face';
+                card.textContent = value;
+                label.className = 'visually-hidden';
+                label.textContent = `Card: ${cardLabel(value)}`;
+            } else if (revealed) {
+                card.className = 'vote-card empty';
+                card.textContent = '–';
+                label.textContent = 'No vote';
+            } else if (user.hasVoted) {
+                card.className = 'vote-card back';
+                card.textContent = '✓';
+                label.classList.add('voted');
+                label.textContent = 'Voted';
+            } else {
+                card.className = 'vote-card empty';
+                card.textContent = '…';
+                label.textContent = 'Not voted yet';
+            }
+            return [card, label];
         }
 
         function handleRoomClose(e) {
@@ -1679,8 +1824,10 @@
                     badge.textContent = 'Facilitator';
                     li.appendChild(badge);
                 }
+                li.append(...voteBadge(u));
                 return li;
             }));
+            renderVoting();
         }
 
         function announceChanges(prev, next) {
@@ -1698,6 +1845,8 @@
             if (prev.hostId !== next.hostId) {
                 parts.push(next.hostId === room.myId ? 'You are now the Facilitator.' : `${nameOf(next, next.hostId)} is now the Facilitator.`);
             }
+            if (!prev.revealed && next.revealed) parts.push('Votes revealed.');
+            if (prev.revealed && !next.revealed) parts.push('New round. Pick a card.');
             if (parts.length) announce(parts.join(' '));
         }
 
