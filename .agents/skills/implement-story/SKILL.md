@@ -1,6 +1,6 @@
 ---
 name: implement-story
-description: Implement a backlog Story end to end. Reads a GitHub Issue, resolves open questions with the user, writes an implementation plan for approval, builds it, verifies every Acceptance Criterion against the result and, if all pass, checks the code in through the pull-request-enforcer skill. Use whenever the user wants to implement, build, pick up, develop or work on a ticket, story or issue (e.g. "implement #7", "pick up story 12").
+description: Implement a backlog Story end to end. Reads a GitHub Issue, resolves open questions with the user, writes an implementation plan for approval, builds it, verifies every Acceptance Criterion against the result, has a Gemini 4 Neon subagent review the code, addresses the findings and re-runs the tests, then checks the code in through the pull-request-enforcer skill. Use whenever the user wants to implement, build, pick up, develop or work on a ticket, story or issue (e.g. "implement #7", "pick up story 12").
 ---
 
 # Implement Story
@@ -14,7 +14,9 @@ flowchart LR
     C -->|approve| D[4 Implement]
     D --> E[5 Verify ACs]
     E -->|fail| D
-    E -->|all pass| F[6 Check in via PR enforcer]
+    E -->|all pass| R[6 Code review by Gemini 4 Neon subagent]
+    R -->|findings fixed| E
+    R -->|no open findings| F[7 Check in via PR enforcer]
     F -->|approve| G[PR opened]
 ```
 
@@ -30,6 +32,7 @@ flowchart LR
 5. **Respect the architecture rules in [AGENTS.md](../../../AGENTS.md).** Single HTML file, plain HTML/CSS/vanilla JavaScript, no frameworks, no build step, no `npm` dependencies, existing CSS custom properties, accessibility rules and reduced-motion support.
 6. **Never push to `main` and never merge.** Work on a feature branch and open a PR. Merging is the team's decision.
 7. **Never report an AC as passed without evidence.** An AC you could not verify is `⚠️ Not verified`, not `✅ Pass`.
+8. **Independent code review before check-in.** A **Gemini 4 Neon** subagent reviews the change and only reports findings. The main agent (you) fixes them, then re-runs the full AC verification. Never skip the re-run after a fix.
 
 ---
 
@@ -80,12 +83,23 @@ Follow [references/ac-verification.md](references/ac-verification.md).
 - **If an AC cannot be verified** (for example the backend is down): mark it `⚠️ Not verified`, explain why, and ask whether to continue to check-in.
 - Show the final verification report. Continue to Step 6 only when every AC is `✅ Pass`, or the user has explicitly accepted the `⚠️` items.
 
-## Step 6 — Check In (Gate 2)
+## Step 6 — Code Review (Gemini 4 Neon subagent)
+
+Follow [references/code-review.md](references/code-review.md).
+
+1. **Launch the reviewer.** Use the `task` tool with `agent_type: "code-review"` and `model: "gemini-4-neon"`, in sync mode. Use the prompt from the reference. The reviewer is read-only: it reports findings and never edits files. If Gemini 4 Neon is not available, stop and ask the user whether to use the default reviewer model or skip the review.
+2. **Triage every finding** as `Fix`, `Reject` (with a concrete reason, such as a false positive or out of the Story's scope) or `Ask` (needs a user decision). Never silently drop a finding.
+3. **Address the findings yourself.** You are the only one who edits code. Keep the fixes within the approved plan. If a fix would change scope or the approach, follow the deviation rule in Step 4.
+4. **Re-run the tests.** After any fix, repeat Step 5 in full: **every** AC and every standard check, not just the area that changed.
+5. **Re-review if needed.** If the fixes were more than trivial, run one more review round on the updated change. Stop after **2 review rounds**. Any findings still open go to the user to decide.
+6. Show the review report: each finding, its severity, your decision and what changed. Continue to Step 7 only when no `Fix` or `Ask` findings remain open and the latest AC verification is all `✅ Pass`, or the user has accepted the `⚠️` items.
+
+## Step 7 — Check In (Gate 2)
 
 1. **Commit** on the feature branch. The message summarises the change and ends with `Refs #<N>`.
 2. **Draft the PR:**
    - Title: the Story title.
-   - Body: one or more complete sentences describing the change, the AC verification report from Step 5, and `Closes #<N>`.
+   - Body: one or more complete sentences describing the change, the latest AC verification report (after the review fixes), the code review summary from Step 6, and `Closes #<N>`.
    - Base branch: `develop`, `dev` or `development` if one exists on the remote. Otherwise use `main`, as described in the "Known conflict" note in [AGENTS.md](../../../AGENTS.md), and say so clearly.
 3. **Run the pull-request-enforcer skill** against the branch name, base branch and description. Fix any `❌ INVALID` result that is in your control (branch name, description). Report the base-branch result honestly. If it fails only because no `develop` branch exists, show it as the known exception.
 4. Show in plain English: branch name, base branch, PR title, PR body and the enforcer result. Ask the user to type **`approve`**. **Stop and wait.**
