@@ -1023,7 +1023,7 @@
                 <li><a href="#features">Features</a></li>
                 <li><a href="#how-it-works">How It Works</a></li>
                 <li><a href="#tech">Tech Stack</a></li>
-                <li><a href="#dojo" class="cta">Get Started</a></li>
+                <li><a href="#start" class="cta" data-create-room>Get Started</a></li>
             </ul>
         </div>
         <div class="scroll-progress" aria-hidden="true"></div>
@@ -1089,7 +1089,8 @@
                 <div class="typer" aria-live="polite"><span id="typer-text"></span></div>
                 <p class="lead">Planning Poker is a real-time tool for agile teams to estimate together. Everyone votes in private, the cards are revealed at once and the team agrees on story points.</p>
                 <div class="hero-buttons">
-                    <a href="#dojo" class="btn btn-primary">🥷 Enter the Dojo</a>
+                    <button class="btn btn-primary" type="button" data-create-room>🐢 Create a room</button>
+                    <a href="#dojo" class="btn btn-secondary">🥷 Enter the Dojo</a>
                     <a href="https://github.com/AI-Assisted-Coding-Training/ai-assisted-training-birmingham-mutant-ninja-turtles" class="btn btn-secondary">View on GitHub</a>
                 </div>
                 <div class="stats">
@@ -1543,7 +1544,10 @@
 
         function createRoom() { location.assign(pageUrl(newRoomId())); }
 
-        document.getElementById('create-room-btn').addEventListener('click', createRoom);
+        document.querySelectorAll('#create-room-btn, [data-create-room]').forEach(el => el.addEventListener('click', e => {
+            e.preventDefault();
+            createRoom();
+        }));
 
         function readSavedName() {
             try { return localStorage.getItem(NAME_KEY) || ''; } catch { return ''; }
