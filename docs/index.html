@@ -1013,6 +1013,22 @@
         .vote-card.empty { color: var(--muted); border-style: dashed; }
         .vote-label { font-size: 0.85rem; color: var(--muted); }
         .vote-label.voted { color: var(--green); }
+
+        .results {
+            margin-bottom: 1.25rem;
+            padding: 1rem 1.25rem;
+            border-radius: 14px;
+            border: 1px solid var(--border);
+            background: var(--panel-strong);
+        }
+
+        .results-average { display: flex; align-items: baseline; gap: 0.75rem; }
+        .results-average strong { font-family: var(--font-display); font-size: 2rem; }
+        .participant.is-high { border-color: var(--pink); box-shadow: 0 0 18px rgba(255, 46, 147, 0.35); }
+        .participant.is-low { border-color: var(--cyan); box-shadow: 0 0 18px rgba(0, 229, 255, 0.35); }
+        .outlier-tag { font-size: 0.75rem; font-weight: 700; letter-spacing: 0.05em; text-transform: uppercase; }
+        .is-high .outlier-tag { color: var(--pink); }
+        .is-low .outlier-tag { color: var(--cyan); }
         .room-hand { padding-top: 1.25rem; }
         .vote-controls { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 1rem; }
 
@@ -1100,6 +1116,10 @@
                 <div class="room-panel glass">
                     <h2>Participants <span class="room-muted" id="participant-count"></span></h2>
                     <p class="role-note" id="role-note"></p>
+                    <div class="results" id="results" hidden>
+                        <p class="results-average"><span class="room-muted">Average</span> <strong class="gradient-text" id="results-average"></strong></p>
+                        <p class="room-muted" id="results-other" hidden></p>
+                    </div>
                     <ul class="participants" id="participants"></ul>
                 </div>
                 <div class="room-panel glass">
@@ -1788,6 +1808,47 @@
             return [card, label];
         }
 
+        const NUMERIC_CARDS = ['0', '1', '2', '3', '5', '8', '13', '21'];
+
+        // Average and outliers from the revealed votes; null before the reveal.
+        function computeResults(state) {
+            if (!state.revealed || !state.votes) return null;
+            const numeric = [];
+            const unsure = [];
+            const coffee = [];
+            state.users.forEach(u => {
+                if (!Object.prototype.hasOwnProperty.call(state.votes, u.id)) return;
+                const v = String(state.votes[u.id]).trim();
+                if (NUMERIC_CARDS.includes(v)) numeric.push({ id: u.id, n: Number(v) });
+                else if (v === '?') unsure.push(u.name);
+                else if (v === '☕') coffee.push(u.name);
+            });
+            const values = numeric.map(x => x.n);
+            const max = Math.max(...values);
+            const min = Math.min(...values);
+            const spread = values.length > 1 && max !== min;
+            return {
+                average: values.length ? (values.reduce((a, b) => a + b, 0) / values.length).toFixed(1) : null,
+                high: new Set(spread ? numeric.filter(x => x.n === max).map(x => x.id) : []),
+                low: new Set(spread ? numeric.filter(x => x.n === min).map(x => x.id) : []),
+                unsure,
+                coffee
+            };
+        }
+
+        function renderResults(results) {
+            const box = document.getElementById('results');
+            box.hidden = !results;
+            if (!results) return;
+            document.getElementById('results-average').textContent = results.average ?? 'No average';
+            const other = [];
+            if (results.unsure.length) other.push(`? Unsure: ${results.unsure.join(', ')}`);
+            if (results.coffee.length) other.push(`☕ Break: ${results.coffee.join(', ')}`);
+            const otherEl = document.getElementById('results-other');
+            otherEl.textContent = other.join(' · ');
+            otherEl.hidden = !other.length;
+        }
+
         function handleRoomClose(e) {
             room.ws = null;
             clearRoomTimers();
@@ -1814,6 +1875,8 @@
             document.getElementById('role-note').textContent = hostId === room.myId
                 ? 'You are the Facilitator. Share the link to invite your team.'
                 : host ? `${host.name} is the Facilitator.` : '';
+            const results = computeResults(room.state);
+            renderResults(results);
 
             participantsEl.replaceChildren(...users.map(u => {
                 const li = document.createElement('li');
@@ -1837,6 +1900,14 @@
                     li.appendChild(badge);
                 }
                 li.append(...voteBadge(u));
+                const outlier = results && (results.high.has(u.id) ? 'high' : results.low.has(u.id) ? 'low' : null);
+                if (outlier) {
+                    li.classList.add(`is-${outlier}`);
+                    const tag = document.createElement('span');
+                    tag.className = 'outlier-tag';
+                    tag.textContent = outlier === 'high' ? '⬆ Highest' : '⬇ Lowest';
+                    li.appendChild(tag);
+                }
                 return li;
             }));
             renderVoting();
@@ -1857,7 +1928,10 @@
             if (prev.hostId !== next.hostId) {
                 parts.push(next.hostId === room.myId ? 'You are now the Facilitator.' : `${nameOf(next, next.hostId)} is now the Facilitator.`);
             }
-            if (!prev.revealed && next.revealed) parts.push('Votes revealed.');
+            if (!prev.revealed && next.revealed) {
+                const results = computeResults(next);
+                parts.push(results && results.average ? `Votes revealed. Average ${results.average}.` : 'Votes revealed. No average.');
+            }
             if (prev.revealed && !next.revealed) parts.push('New round. Pick a card.');
             if (parts.length) announce(parts.join(' '));
         }
