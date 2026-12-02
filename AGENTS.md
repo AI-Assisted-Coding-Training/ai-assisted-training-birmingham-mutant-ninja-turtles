@@ -92,4 +92,12 @@ There is no test suite, linter or build. To verify a change:
 | **implement-story** | Implementing one refined Story end to end: read the Issue, resolve doubts, plan, build, verify every AC, code review by a Gemini 4 Neon subagent, fix the findings and re-verify, then open a PR | Two `approve` gates: before coding (plan in `.backlog/plans/`) and before push/PR. The reviewer subagent only reports findings; the main agent fixes them and re-runs all AC checks (max 2 review rounds). Uses **grilling** style for questions and **pull-request-enforcer** for check-in. Never merges or pushes to `main` |
 | **pull-request-enforcer** | Checking a PR before creating it: base branch, branch name, description | A checklist skill with no executable tool. See the known conflict above |
 
+| **pull-request-creation** | Preparing and creating a GitHub pull request from the current branch | Reviews the changes and requires explicit approval before pushing or creating/updating a PR |
+
 Typical flow: **process-transcripts** → **grilling** (optional) → **backlog-assistant** → **implement-story** (uses **pull-request-enforcer**) → merge to `main` → Pages deploys.
+
+## Additional implementation requirements
+
+- Treat room IDs as join codes, not authentication secrets. Render participant names and other user-controlled values as text, not executable HTML.
+- Keep the interface keyboard-operable and understandable without relying on color alone.
+- Handle connection states and failures visibly; do not imply an action succeeded when it did not.
