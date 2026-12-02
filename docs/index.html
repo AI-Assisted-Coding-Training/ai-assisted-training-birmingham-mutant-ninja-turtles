@@ -917,6 +917,83 @@
             .hero-turtle { width: 160px; height: 160px; }
         }
 
+        [hidden] { display: none !important; }
+
+        /* Estimation room */
+        .room { padding-top: 3rem; min-height: 70vh; }
+        .room-container { max-width: 760px; }
+        .room .section-title { overflow-wrap: anywhere; }
+        .room-panel { padding: 1.75rem; margin-bottom: 1.5rem; }
+        .room-panel h2 { font-family: var(--font-display); font-size: 1.2rem; margin-bottom: 0.75rem; }
+        .room-panel label { display: block; font-weight: 700; margin-bottom: 0.5rem; }
+        .room-muted { color: var(--muted); }
+
+        .room-input {
+            width: 100%;
+            padding: 0.85rem 1rem;
+            border-radius: 12px;
+            border: 1px solid var(--border);
+            background: rgba(7, 10, 31, 0.6);
+            color: var(--text);
+            font: 500 1rem var(--font-body);
+        }
+
+        .room-input[aria-invalid="true"] { border-color: var(--red); }
+        .field-error { color: var(--red); min-height: 1.6em; margin: 0.4rem 0 0.8rem; font-size: 0.9rem; }
+        .share-row { display: flex; gap: 0.75rem; }
+        .share-row .room-input { flex: 1; min-width: 0; }
+        .room-actions { display: flex; flex-wrap: wrap; gap: 0.75rem; margin-top: 1.25rem; }
+        .room-connecting { text-align: center; }
+
+        .spinner {
+            width: 48px;
+            height: 48px;
+            margin: 0 auto 1rem;
+            border-radius: 50%;
+            border: 4px solid var(--border);
+            border-top-color: var(--cyan);
+            animation: spin 0.9s linear infinite;
+        }
+
+        @keyframes spin { to { transform: rotate(360deg); } }
+
+        .role-note { color: var(--muted); margin-bottom: 1.25rem; }
+        .participants { list-style: none; display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 1rem; }
+
+        .participant {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            gap: 0.35rem;
+            padding: 1rem 0.75rem;
+            text-align: center;
+            border-radius: 14px;
+            background: var(--panel);
+            border: 1px solid var(--border);
+        }
+
+        .participant.is-me { border-color: var(--cyan); box-shadow: 0 0 18px rgba(0, 229, 255, 0.2); }
+        .participant .turtle { width: 64px; height: 64px; }
+        .participant-name { font-weight: 700; overflow-wrap: anywhere; }
+        .participant-you { color: var(--cyan); font-weight: 500; }
+
+        .host-badge {
+            padding: 0.15rem 0.6rem;
+            border-radius: 999px;
+            background: var(--grad);
+            color: #fff;
+            font-size: 0.72rem;
+            font-weight: 700;
+            letter-spacing: 0.08em;
+            text-transform: uppercase;
+        }
+
+        @media (max-width: 520px) {
+            .room-panel { padding: 1.25rem; }
+            .share-row { flex-direction: column; }
+            .participants { grid-template-columns: repeat(2, 1fr); }
+        }
+
         @media (prefers-reduced-motion: reduce) {
             *, *::before, *::after {
                 animation-duration: 0.001ms !important;
@@ -936,11 +1013,11 @@
     <!-- Navigation -->
     <nav>
         <div class="nav-container">
-            <a href="#top" class="nav-logo" aria-label="Planning Poker home">
+            <a href="#top" class="nav-logo" id="nav-logo" aria-label="Planning Poker home">
                 <span data-turtle="#7dff5a"></span>
                 <span>Planning Poker<small>Ninja Turtle Edition</small></span>
             </a>
-            <ul class="nav-links">
+            <ul class="nav-links" id="nav-links">
                 <li><a href="#dojo">Dojo</a></li>
                 <li><a href="#squad">Squad</a></li>
                 <li><a href="#features">Features</a></li>
@@ -952,6 +1029,57 @@
         <div class="scroll-progress" aria-hidden="true"></div>
     </nav>
 
+    <!-- Estimation room (shown when the address has ?room=) -->
+    <main class="section room" id="room-app" hidden>
+        <div class="container room-container">
+            <span class="eyebrow">Estimation room</span>
+            <h1 class="section-title">Room <span class="gradient-text" id="room-code"></span></h1>
+
+            <div class="room-panel glass" id="room-join" hidden>
+                <form id="join-form" novalidate>
+                    <label for="name-input">Your name</label>
+                    <input class="room-input" id="name-input" name="name" type="text" autocomplete="nickname" aria-describedby="name-error" required>
+                    <p class="field-error" id="name-error" aria-live="polite"></p>
+                    <button class="btn btn-primary" type="submit">🥷 Join room</button>
+                </form>
+            </div>
+
+            <div class="room-panel glass room-connecting" id="room-connecting" role="status" hidden>
+                <div class="spinner" aria-hidden="true"></div>
+                <p id="connecting-text">Connecting…</p>
+                <p class="room-muted" id="wake-text" hidden>The server is waking up, this can take up to a minute.</p>
+            </div>
+
+            <div class="room-panel glass" id="room-error" role="alert" hidden>
+                <h2 id="error-title"></h2>
+                <p class="room-muted" id="error-text"></p>
+                <div class="room-actions">
+                    <button class="btn btn-primary" id="retry-btn" type="button">Try again</button>
+                    <button class="btn btn-primary" id="new-room-btn" type="button">Create a new room</button>
+                    <a class="btn btn-secondary" id="home-link" href="./">Back to home</a>
+                </div>
+            </div>
+
+            <div id="room-live" hidden>
+                <div class="room-panel glass">
+                    <label for="room-link">Invite your team with this link</label>
+                    <div class="share-row">
+                        <input class="room-input" id="room-link" type="text" readonly>
+                        <button class="btn btn-secondary" id="copy-link-btn" type="button">📋 Copy link</button>
+                    </div>
+                </div>
+                <div class="room-panel glass">
+                    <h2>Participants <span class="room-muted" id="participant-count"></span></h2>
+                    <p class="role-note" id="role-note"></p>
+                    <ul class="participants" id="participants"></ul>
+                </div>
+            </div>
+
+            <p class="visually-hidden" id="room-announcer" aria-live="polite"></p>
+        </div>
+    </main>
+
+    <div id="landing">
     <!-- Hero -->
     <section class="hero" id="top">
         <div class="hero-container">
@@ -1134,10 +1262,11 @@
     <section class="cta-section" id="start">
         <div class="cta-box reveal">
             <h2>Ready to Estimate Better?</h2>
-            <p>The full multiplayer app is coming soon. No installation will be needed.</p>
-            <span class="btn btn-primary" aria-disabled="true">App coming soon</span>
+            <p>Create a room, share the link and your team joins with just their name. No installation or accounts needed.</p>
+            <button class="btn btn-primary" id="create-room-btn" type="button">🐢 Create a room</button>
         </div>
     </section>
+    </div>
 
     <!-- Footer -->
     <footer>
@@ -1374,6 +1503,249 @@
             clearTimeout(toastTimer);
             toastTimer = setTimeout(() => toast.classList.remove('show'), 2600);
         }
+
+        // ---------- Estimation room (live backend, see docs/api-contract.md) ----------
+        const WS_URL = 'wss://planning-poker-backend-ymq7.onrender.com/ws';
+        const ROOM_RE = /^[a-z0-9]{4,32}(-[a-z0-9]{4,32})*$/;
+        const NAME_KEY = 'pp-name';
+        const WAKE_HINT_MS = 5000;
+        const CONNECT_TIMEOUT_MS = 90000;
+        const RESTART_RETRY_MS = 3000;
+
+        const roomApp = document.getElementById('room-app');
+        const roomViews = {
+            join: document.getElementById('room-join'),
+            connecting: document.getElementById('room-connecting'),
+            error: document.getElementById('room-error'),
+            live: document.getElementById('room-live')
+        };
+        const nameInput = document.getElementById('name-input');
+        const nameError = document.getElementById('name-error');
+        const connectingText = document.getElementById('connecting-text');
+        const wakeText = document.getElementById('wake-text');
+        const roomLinkInput = document.getElementById('room-link');
+        const participantsEl = document.getElementById('participants');
+        const announcer = document.getElementById('room-announcer');
+
+        function newRoomId() {
+            const chars = 'abcdefghijklmnopqrstuvwxyz0123456789';
+            const bytes = crypto.getRandomValues(new Uint8Array(12));
+            return [0, 4, 8].map(o => Array.from(bytes.slice(o, o + 4), b => chars[b % chars.length]).join('')).join('-');
+        }
+
+        function pageUrl(room) {
+            const url = new URL(location.href);
+            url.search = '';
+            url.hash = '';
+            if (room) url.searchParams.set('room', room);
+            return url.toString();
+        }
+
+        function createRoom() { location.assign(pageUrl(newRoomId())); }
+
+        document.getElementById('create-room-btn').addEventListener('click', createRoom);
+
+        function readSavedName() {
+            try { return localStorage.getItem(NAME_KEY) || ''; } catch { return ''; }
+        }
+
+        function saveName(name) {
+            try { localStorage.setItem(NAME_KEY, name); } catch { /* storage unavailable: name just isn't remembered */ }
+        }
+
+        const room = { id: null, name: '', ws: null, myId: null, state: null, joined: false, timers: [] };
+
+        function showRoomView(view) {
+            Object.entries(roomViews).forEach(([key, el]) => { el.hidden = key !== view; });
+        }
+
+        function clearRoomTimers() {
+            room.timers.forEach(clearTimeout);
+            room.timers = [];
+        }
+
+        function announce(msg) { announcer.textContent = msg; }
+
+        const roomErrors = {
+            invalid: ['This room link isn\'t valid', 'Check the link you were sent, or start a new room.', ['new-room-btn', 'home-link']],
+            join: ['Couldn\'t join the room', 'The room may be full or the server could not be reached. Please try again.', ['retry-btn', 'home-link']],
+            lost: ['Connection lost', 'You are no longer in the room. Try again to rejoin as a new participant.', ['retry-btn', 'home-link']]
+        };
+
+        function showRoomError(kind) {
+            const [title, text, actions] = roomErrors[kind];
+            document.getElementById('error-title').textContent = title;
+            document.getElementById('error-text').textContent = text;
+            ['retry-btn', 'new-room-btn', 'home-link'].forEach(id => { document.getElementById(id).hidden = !actions.includes(id); });
+            showRoomView('error');
+        }
+
+        function dropSocket() {
+            const ws = room.ws;
+            room.ws = null;
+            if (ws && ws.readyState < WebSocket.CLOSING) ws.close();
+        }
+
+        function connectToRoom(message = 'Connecting…') {
+            dropSocket();
+            clearRoomTimers();
+            room.myId = null;
+            room.state = null;
+            room.joined = false;
+            connectingText.textContent = message;
+            wakeText.hidden = true;
+            showRoomView('connecting');
+            room.timers.push(setTimeout(() => { wakeText.hidden = false; }, WAKE_HINT_MS));
+            room.timers.push(setTimeout(() => { dropSocket(); showRoomError('join'); }, CONNECT_TIMEOUT_MS));
+
+            const params = new URLSearchParams({ room: room.id, name: room.name, deck: 'fibonacci' });
+            let ws;
+            try { ws = new WebSocket(`${WS_URL}?${params}`); } catch { clearRoomTimers(); showRoomError('join'); return; }
+            room.ws = ws;
+            ws.addEventListener('message', e => { if (ws === room.ws) handleRoomMessage(e.data); });
+            ws.addEventListener('close', e => { if (ws === room.ws) handleRoomClose(e); });
+        }
+
+        function handleRoomMessage(raw) {
+            let msg;
+            try { msg = JSON.parse(raw); } catch { return; }
+            if (msg.type === 'welcome') {
+                room.myId = msg.userId;
+            } else if (msg.type === 'state') {
+                const previous = room.state;
+                room.state = msg;
+                if (!room.joined) {
+                    room.joined = true;
+                    clearRoomTimers();
+                    showRoomView('live');
+                }
+                renderRoom();
+                announceChanges(previous, msg);
+            } else if (msg.type === 'error') {
+                showToast(msg.message);
+                announce(msg.message);
+            }
+        }
+
+        function handleRoomClose(e) {
+            room.ws = null;
+            clearRoomTimers();
+            if (e.code === 1001) {
+                connectingText.textContent = 'The server is restarting. Rejoining…';
+                wakeText.hidden = true;
+                showRoomView('connecting');
+                room.timers.push(setTimeout(() => connectToRoom('Rejoining the room…'), RESTART_RETRY_MS));
+            } else {
+                showRoomError(room.joined ? 'lost' : 'join');
+            }
+        }
+
+        function colourFor(id) {
+            let h = 0;
+            for (const ch of id) h = (h * 31 + ch.charCodeAt(0)) >>> 0;
+            return squad[h % squad.length].color;
+        }
+
+        function renderRoom() {
+            const { users, hostId } = room.state;
+            document.getElementById('participant-count').textContent = `(${users.length})`;
+            const host = users.find(u => u.id === hostId);
+            document.getElementById('role-note').textContent = hostId === room.myId
+                ? 'You are the Facilitator. Share the link to invite your team.'
+                : host ? `${host.name} is the Facilitator.` : '';
+
+            participantsEl.replaceChildren(...users.map(u => {
+                const li = document.createElement('li');
+                li.className = 'participant';
+                li.classList.toggle('is-me', u.id === room.myId);
+                li.innerHTML = turtleSVG(colourFor(u.id));
+                const name = document.createElement('span');
+                name.className = 'participant-name';
+                name.textContent = u.name;
+                if (u.id === room.myId) {
+                    const you = document.createElement('span');
+                    you.className = 'participant-you';
+                    you.textContent = ' (you)';
+                    name.appendChild(you);
+                }
+                li.appendChild(name);
+                if (u.id === hostId) {
+                    const badge = document.createElement('span');
+                    badge.className = 'host-badge';
+                    badge.textContent = 'Facilitator';
+                    li.appendChild(badge);
+                }
+                return li;
+            }));
+        }
+
+        function announceChanges(prev, next) {
+            const nameOf = (state, id) => (state.users.find(u => u.id === id) || {}).name;
+            if (!prev) {
+                announce(`You joined the room. ${next.users.length} ${next.users.length === 1 ? 'participant' : 'participants'}.`);
+                return;
+            }
+            const before = new Set(prev.users.map(u => u.id));
+            const after = new Set(next.users.map(u => u.id));
+            const parts = [
+                ...next.users.filter(u => !before.has(u.id)).map(u => `${u.name} joined.`),
+                ...prev.users.filter(u => !after.has(u.id)).map(u => `${u.name} left.`)
+            ];
+            if (prev.hostId !== next.hostId) {
+                parts.push(next.hostId === room.myId ? 'You are now the Facilitator.' : `${nameOf(next, next.hostId)} is now the Facilitator.`);
+            }
+            if (parts.length) announce(parts.join(' '));
+        }
+
+        document.getElementById('join-form').addEventListener('submit', e => {
+            e.preventDefault();
+            const name = nameInput.value.trim();
+            const problem = !name ? 'Enter your name to join.' : name.length > 32 ? 'Use 32 characters or fewer.' : '';
+            nameError.textContent = problem;
+            nameInput.setAttribute('aria-invalid', problem ? 'true' : 'false');
+            if (problem) { nameInput.focus(); return; }
+            room.name = name;
+            saveName(name);
+            connectToRoom();
+        });
+
+        document.getElementById('retry-btn').addEventListener('click', () => connectToRoom());
+        document.getElementById('new-room-btn').addEventListener('click', createRoom);
+
+        document.getElementById('copy-link-btn').addEventListener('click', async () => {
+            try {
+                await navigator.clipboard.writeText(roomLinkInput.value);
+                showToast('📋 Link copied');
+            } catch {
+                roomLinkInput.focus();
+                roomLinkInput.select();
+                showToast('Link selected. Press Ctrl+C (⌘C on Mac) to copy');
+            }
+        });
+
+        function startRoomApp(roomId) {
+            document.getElementById('landing').hidden = true;
+            document.getElementById('nav-links').hidden = true;
+            document.getElementById('nav-logo').href = pageUrl();
+            document.getElementById('home-link').href = pageUrl();
+            roomApp.hidden = false;
+            room.id = roomId;
+            document.getElementById('room-code').textContent = roomId || '?';
+
+            if (!ROOM_RE.test(roomId) || roomId.length > 128) {
+                document.title = 'Room link not valid - Planning Poker';
+                showRoomError('invalid');
+                return;
+            }
+            document.title = `Room ${roomId} - Planning Poker`;
+            roomLinkInput.value = pageUrl(roomId);
+            nameInput.value = readSavedName();
+            showRoomView('join');
+            nameInput.focus();
+        }
+
+        const roomParam = new URLSearchParams(location.search).get('room');
+        if (roomParam !== null) startRoomApp(roomParam);
 
         // ---------- Hero turtle speech ----------
         const lines = ['Cowabunga!', 'Booyakasha… I mean, 8 points!', 'Pizza time? 🍕', 'Shell yeah!', 'Fibonacci FTW!'];

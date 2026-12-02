@@ -15,9 +15,10 @@ Instructions for AI agents working in this repository. Read this before making c
 
 ### Current status
 
-- `docs/index.html` is a **landing page only**, with a Ninja Turtle theme. The real multiplayer app has not been built yet; the call-to-action box says "App coming soon".
+- `docs/index.html` holds both the Ninja Turtle themed landing page and the app. Without `?room=` in the address it shows the landing page; with `?room=<id>` it hides the landing sections (`#landing`) and shows the estimation room (`#room-app`).
+- The room (#35) connects to the backend: create a room, share the link, join with a name, and see the live participant list and the Facilitator (`state.hostId`). Voting and reveal (#36) are not built yet.
 - The landing page's "Estimation Dojo" is a **local simulation** with bot turtles. It does not connect to the backend.
-- The backlog is currently empty. Create Epics and Stories with the Backlog Assistant before building app features.
+- The backlog lives under Epic #10 in Project #11. Use the Backlog Assistant to create or refine stories and the implement-story skill to build them.
 
 ## Architecture rules (mandatory)
 
@@ -29,7 +30,7 @@ Instructions for AI agents working in this repository. Read this before making c
 
 | Path | Contents |
 |---|---|
-| `docs/index.html` | Landing page (single file: HTML + `<style>` + `<script>`) |
+| `docs/index.html` | Landing page and estimation room app (single file: HTML + `<style>` + `<script>`) |
 | `docs/api-contract.md` | Backend WebSocket and HTTP contract |
 | `.github/workflows/pages.yml` | Deploys `docs/` to GitHub Pages on every push to `main` |
 | `.agents/skills/` | Agent skills (see below) |
