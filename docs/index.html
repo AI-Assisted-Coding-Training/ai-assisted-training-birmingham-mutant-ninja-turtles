@@ -1109,6 +1109,7 @@
                     <div class="vote-controls">
                         <p class="room-muted" id="vote-progress"></p>
                         <button class="btn btn-primary" id="reveal-votes-btn" type="button" hidden>⚡ Reveal votes</button>
+                        <button class="btn btn-primary" id="revote-btn" type="button" hidden>↻ Start re-vote</button>
                     </div>
                 </div>
             </div>
@@ -1667,6 +1668,8 @@
                 renderRoom();
                 announceChanges(previous, msg);
             } else if (msg.type === 'error') {
+                // A second reset (e.g. double-click) leaves the room exactly as the Facilitator wanted.
+                if (msg.message === 'Votes are already reset') { if (room.state) renderRoom(); return; }
                 showToast(msg.message);
                 announce(msg.message);
                 if (room.prevVote !== undefined) room.myVote = room.prevVote;
@@ -1702,6 +1705,7 @@
 
         const roomHand = document.getElementById('room-hand');
         const revealVotesBtn = document.getElementById('reveal-votes-btn');
+        const revoteBtn = document.getElementById('revote-btn');
         const cardLabel = v => v === '?' ? 'Unsure' : v === '☕' ? 'Need a break' : `${v} points`;
 
         deck.forEach(v => {
@@ -1727,6 +1731,10 @@
             if (sendToRoom({ type: 'reveal' })) revealVotesBtn.disabled = true;
         });
 
+        revoteBtn.addEventListener('click', () => {
+            if (sendToRoom({ type: 'reset' })) revoteBtn.disabled = true;
+        });
+
         function renderVoting() {
             const { users, hostId, revealed } = room.state;
             const isHost = hostId === room.myId;
@@ -1739,12 +1747,16 @@
                 ? 'Votes revealed.'
                 : `${voted} of ${users.length} voted`;
             document.getElementById('vote-status').textContent = revealed
-                ? 'Votes are revealed. Cards are locked for this round.'
+                ? isHost
+                    ? 'Votes are revealed. After the discussion, start a re-vote to let everyone vote again.'
+                    : 'Votes are revealed. Waiting for the Facilitator to start a re-vote.'
                 : isHost
                     ? 'Pick a card. Everyone\'s votes stay hidden until you reveal them.'
                     : 'Pick a card. Your vote stays hidden until the Facilitator reveals the votes.';
             revealVotesBtn.hidden = !isHost || revealed;
             revealVotesBtn.disabled = false;
+            revoteBtn.hidden = !isHost || !revealed;
+            revoteBtn.disabled = false;
         }
 
         function voteBadge(user) {
