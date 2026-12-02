@@ -1010,6 +1010,13 @@
         }
 
         .vote-card.face { color: #fff; background: var(--grad); border-color: transparent; }
+        @media (prefers-reduced-motion: no-preference) {
+            .vote-card.vote-flip { animation: vote-flip 300ms ease-out; }
+            @keyframes vote-flip {
+                from { transform: perspective(350px) rotateY(-90deg); }
+                to { transform: perspective(350px) rotateY(0); }
+            }
+        }
         .vote-card.empty { color: var(--muted); border-style: dashed; }
         .vote-label { font-size: 0.85rem; color: var(--muted); }
         .vote-label.voted { color: var(--green); }
@@ -1665,7 +1672,7 @@
                     clearRoomTimers();
                     showRoomView('live');
                 }
-                renderRoom();
+                renderRoom(previous?.revealed === false && msg.revealed === true);
                 announceChanges(previous, msg);
             } else if (msg.type === 'error') {
                 // A second reset (e.g. double-click) leaves the room exactly as the Facilitator wanted.
@@ -1759,7 +1766,7 @@
             revoteBtn.disabled = false;
         }
 
-        function voteBadge(user) {
+        function voteBadge(user, animateReveal) {
             const { revealed, votes } = room.state;
             const value = revealed && votes ? votes[user.id] : undefined;
             const card = document.createElement('span');
@@ -1768,6 +1775,7 @@
             label.className = 'vote-label';
             if (revealed && value !== undefined) {
                 card.className = 'vote-card face';
+                if (animateReveal) card.classList.add('vote-flip');
                 card.textContent = value;
                 label.className = 'visually-hidden';
                 label.textContent = `Card: ${cardLabel(value)}`;
@@ -1807,7 +1815,7 @@
             return squad[h % squad.length].color;
         }
 
-        function renderRoom() {
+        function renderRoom(animateReveal = false) {
             const { users, hostId } = room.state;
             document.getElementById('participant-count').textContent = `(${users.length})`;
             const host = users.find(u => u.id === hostId);
@@ -1836,7 +1844,7 @@
                     badge.textContent = 'Facilitator';
                     li.appendChild(badge);
                 }
-                li.append(...voteBadge(u));
+                li.append(...voteBadge(u, animateReveal));
                 return li;
             }));
             renderVoting();
